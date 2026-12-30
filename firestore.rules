@@ -31,7 +31,7 @@ service cloud.firestore {
     function isAdmin() {
       return isVerifiedUser()
         && request.auth.token.firebase.sign_in_provider == 'google.com'
-        && request.auth.token.email == 'vosqdevelopment@gmail.com';
+        && request.auth.token.email.lower() == 'vosqdevelopment@gmail.com';
     }
 
     // Validation blueprints
@@ -110,12 +110,13 @@ service cloud.firestore {
 
     function isValidProjectSettings(data) {
       return data.keys().hasAll(['currentPhase', 'phaseName', 'title', 'participationOpen'])
-        && data.keys().hasOnly(['currentPhase', 'phaseName', 'title', 'participationOpen', 'activeAnnouncement'])
+        && data.keys().hasOnly(['currentPhase', 'phaseName', 'title', 'participationOpen', 'activeAnnouncement', 'projectsModuleEnabled'])
         && data.currentPhase is number && data.currentPhase >= 1 && data.currentPhase <= 10
         && data.phaseName is string && data.phaseName.size() >= 1 && data.phaseName.size() <= 100
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
         && data.participationOpen is bool
-        && (!('activeAnnouncement' in data) || (data.activeAnnouncement is string && data.activeAnnouncement.size() <= 500));
+        && (!('activeAnnouncement' in data) || (data.activeAnnouncement is string && data.activeAnnouncement.size() <= 500))
+        && (!('projectsModuleEnabled' in data) || data.projectsModuleEnabled is bool);
     }
 
     function isValidAgendaEvent(data) {

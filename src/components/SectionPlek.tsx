@@ -58,7 +58,6 @@ export const SectionPlek: React.FC<SectionPlekProps> = ({ onOpenInitiatiefnemer 
   const isDrawingModeRef = useRef<boolean>(isDrawingMode);
   isDrawingModeRef.current = isDrawingMode;
   const activeCoordsRef = useRef<[number, number][]>(activeCoords);
-  activeCoordsRef.current = activeCoords;
 
   useEffect(() => {
     const unsub = store.subscribe(() => {
@@ -67,6 +66,7 @@ export const SectionPlek: React.FC<SectionPlekProps> = ({ onOpenInitiatiefnemer 
       setSavedCoords(newSaved);
       if (!isDrawingModeRef.current) {
         setActiveCoords(newSaved);
+        activeCoordsRef.current = newSaved;
       }
     });
     return () => unsub();

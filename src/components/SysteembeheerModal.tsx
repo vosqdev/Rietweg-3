@@ -34,7 +34,11 @@ export const SysteembeheerModal: React.FC<SysteembeheerModalProps> = ({
   const [adminUser, setAdminUser] = useState(store.getAdminUser());
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
+  const [downloadNotice, setDownloadNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [isTogglingProjects, setIsTogglingProjects] = useState(false);
 
   useEffect(() => {
     const unsub = store.subscribe(() => {
@@ -64,11 +68,11 @@ export const SysteembeheerModal: React.FC<SysteembeheerModalProps> = ({
     showNotice('Uitgelogd uit de beheeromgeving. Terug naar bezoekersweergave.');
   };
 
-  const showNotice = (msg: string) => {
-    setDownloadNotice(msg);
+  const showNotice = (msg: string, type: 'success' | 'error' = 'success') => {
+    setDownloadNotice({ type, text: msg });
     setTimeout(() => {
       setDownloadNotice(null);
-    }, 4000);
+    }, type === 'error' ? 6000 : 4000);
   };
 
   // Download actions
@@ -170,9 +174,19 @@ export const SysteembeheerModal: React.FC<SysteembeheerModalProps> = ({
 
         {/* Notice feedback */}
         {downloadNotice && (
-          <div className="px-6 py-2.5 bg-[#2D4532] border-b border-[#4E7555] text-xs text-[#DCFCE7] flex items-center gap-2 font-medium animate-fadeIn">
-            <CheckCircle2 className="w-4 h-4 text-[#4ADE80] shrink-0" />
-            <span>{downloadNotice}</span>
+          <div
+            className={`px-6 py-2.5 border-b text-xs flex items-center gap-2 font-medium animate-fadeIn ${
+              downloadNotice.type === 'error'
+                ? 'bg-[#3A1E1E] border-[#7F1D1D] text-[#FCA5A5]'
+                : 'bg-[#2D4532] border-[#4E7555] text-[#DCFCE7]'
+            }`}
+          >
+            {downloadNotice.type === 'error' ? (
+              <AlertCircle className="w-4 h-4 text-[#F87171] shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-[#4ADE80] shrink-0" />
+            )}
+            <span>{downloadNotice.text}</span>
           </div>
         )}
 
@@ -283,21 +297,36 @@ export const SysteembeheerModal: React.FC<SysteembeheerModalProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      const next = store.toggleProjectsModule();
-                      showNotice(
-                        next
-                          ? 'Module Woningbouwprojecten ingeschakeld op de kaart!'
-                          : 'Module Woningbouwprojecten uitgeschakeld voor bezoekers.'
-                      );
+                    disabled={isTogglingProjects}
+                    onClick={async () => {
+                      if (isTogglingProjects) return;
+                      setIsTogglingProjects(true);
+                      const result = await store.toggleProjectsModule();
+                      setIsTogglingProjects(false);
+                      if (result.ok) {
+                        showNotice(
+                          result.enabled
+                            ? 'Module Woningbouwprojecten ingeschakeld en opgeslagen in Firebase!'
+                            : 'Module Woningbouwprojecten uitgeschakeld en opgeslagen in Firebase.'
+                        );
+                      } else {
+                        showNotice(
+                          result.error || 'Opslaan van module-instelling in Firebase is mislukt.',
+                          'error'
+                        );
+                      }
                     }}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer ${
                       store.isProjectsModuleEnabled()
                         ? 'bg-[#E11D48] hover:bg-[#BE123C] text-white'
                         : 'bg-[#22C55E] hover:bg-[#16A34A] text-[#111411]'
                     }`}
                   >
-                    {store.isProjectsModuleEnabled() ? 'Module Uitzetten' : 'Module Aanzetten'}
+                    {isTogglingProjects
+                      ? 'Opslaan...'
+                      : store.isProjectsModuleEnabled()
+                      ? 'Module Uitzetten'
+                      : 'Module Aanzetten'}
                   </button>
                 </div>
               </div>

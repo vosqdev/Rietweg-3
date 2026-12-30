@@ -23,6 +23,7 @@ import {
 } from '../types';
 import {
   AdminUserInfo,
+  auth,
   db,
   logFirestoreError,
   OperationType,
@@ -180,12 +181,28 @@ function normalizePolygonCoords(coords: [number, number][]): [number, number][] 
   return valid;
 }
 
+function formatFirestoreSaveError(error: unknown, fallback: string): string {
+  const code = (error as { code?: string })?.code || '';
+  if (code === 'permission-denied') {
+    return 'Geen schrijfrechten in Firebase (permission-denied). Log opnieuw in met het geautoriseerde beheerdersaccount (vosqdevelopment@gmail.com).';
+  }
+  if (code === 'unauthenticated') {
+    return 'Je beheerderssessie is verlopen. Log opnieuw in met Google.';
+  }
+  if (code === 'unavailable' || code === 'failed-precondition') {
+    return 'Kan nu geen verbinding maken met Firebase Firestore. Controleer je internetverbinding en probeer opnieuw.';
+  }
+  return code ? `${fallback} (${code})` : fallback;
+}
+
 // Initial verified context data for Rietweg 3 Dronten (Rotonde N309 — Buurthub)
 const INITIAL_SETTINGS: ProjectSettings = {
   currentPhase: 1,
   phaseName: 'Luisteren',
   title: 'Participatie Rietweg 3 Dronten — Buurthub (Rotonde N309)',
   participationOpen: true,
+  participationActive: true,
+  projectsModuleEnabled: false,
   activeAnnouncement:
     'De digitale participatieronde voor Buurthub Rietweg 3 (rotonde N309) is geopend. Vergelijk Store-in-Store, Mobiliteitshub en SmartHub en deel jouw mening.',
 };
@@ -524,12 +541,22 @@ class ParticipationStore {
           const snap = await getDoc(doc(db, 'projectSettings', 'main'));
           if (snap.exists()) {
             const data = snap.data() as Partial<ProjectSettings>;
+            const openVal = data.participationOpen ?? INITIAL_SETTINGS.participationOpen;
+            const projVal =
+              typeof data.projectsModuleEnabled === 'boolean'
+                ? data.projectsModuleEnabled
+                : this.isProjectsModuleEnabled();
             const merged: ProjectSettings = {
               ...INITIAL_SETTINGS,
               ...data,
-              participationActive: data.participationOpen ?? INITIAL_SETTINGS.participationOpen,
+              participationOpen: openVal,
+              participationActive: openVal,
+              projectsModuleEnabled: projVal,
             };
             this.safeSetItem(STORAGE_KEYS.SETTINGS, JSON.stringify(merged));
+            if (typeof data.projectsModuleEnabled === 'boolean') {
+              this.safeSetItem(STORAGE_KEYS.PROJECTS_MODULE_ENABLED, String(data.projectsModuleEnabled));
+            }
             changed = true;
           }
         } catch (error) {
@@ -751,14 +778,24 @@ class ParticipationStore {
 
   private async persistProjectSettings(settings: ProjectSettings): Promise<PersistResult> {
     if (!db) return { ok: false, error: 'Firebase-verbinding niet beschikbaar.' };
-    if (!this.isSystemAdmin()) {
-      return { ok: false, error: 'Beheerderstoegang vereist om instellingen op te slaan.' };
+    if (!this.isSystemAdmin() || !auth?.currentUser) {
+      return {
+        ok: false,
+        error: 'Log eerst in met het geautoriseerde Google-beheerdersaccount om instellingen in Firebase op te slaan.',
+      };
     }
+    const openVal = Boolean(settings.participationOpen ?? settings.participationActive ?? true);
+    const projVal = Boolean(
+      typeof settings.projectsModuleEnabled === 'boolean'
+        ? settings.projectsModuleEnabled
+        : this.isProjectsModuleEnabled()
+    );
     const payload: Record<string, unknown> = {
       currentPhase: Math.min(10, Math.max(1, Number(settings.currentPhase) || 1)),
       phaseName: clampString(settings.phaseName || 'Luisteren', 100),
       title: clampString(settings.title || INITIAL_SETTINGS.title, 200),
-      participationOpen: Boolean(settings.participationOpen),
+      participationOpen: openVal,
+      projectsModuleEnabled: projVal,
     };
     if (settings.activeAnnouncement && settings.activeAnnouncement.trim()) {
       payload.activeAnnouncement = clampString(settings.activeAnnouncement, 500);
@@ -768,7 +805,10 @@ class ParticipationStore {
       return { ok: true };
     } catch (error) {
       logFirestoreError(error, OperationType.WRITE, 'projectSettings/main');
-      return { ok: false, error: 'Instellingen konden niet worden opgeslagen in Firebase.' };
+      return {
+        ok: false,
+        error: formatFirestoreSaveError(error, 'Instellingen konden niet worden opgeslagen in Firebase.'),
+      };
     }
   }
 
@@ -890,28 +930,72 @@ class ParticipationStore {
       STORAGE_KEYS.SETTINGS,
       INITIAL_SETTINGS
     );
-    return {
+    const merged = {
       ...INITIAL_SETTINGS,
       ...(parsed && typeof parsed === 'object' ? parsed : {}),
     };
+    const isOpen = Boolean(merged.participationOpen ?? merged.participationActive ?? true);
+    const projectsEnabled =
+      typeof merged.projectsModuleEnabled === 'boolean'
+        ? merged.projectsModuleEnabled
+        : this.isProjectsModuleEnabled();
+    return {
+      ...merged,
+      participationOpen: isOpen,
+      participationActive: isOpen,
+      projectsModuleEnabled: projectsEnabled,
+    };
   }
 
-  public updatePhase(phaseNumber: number, phaseName?: string) {
-    const phaseNames = [
-      'Luisteren',
-      'Ophalen',
-      'Onderzoeken',
-      'Varianten maken',
-      'Terug naar de buurt',
-      'Gebiedsvisie',
-      'Besluitvorming',
-    ];
-    const settings = this.getSettings();
-    settings.currentPhase = phaseNumber;
-    settings.phaseName = phaseName || phaseNames[phaseNumber - 1] || `Fase ${phaseNumber}`;
-    this.safeSetItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+  public async saveProjectSettings(updates: Partial<ProjectSettings>): Promise<PersistResult> {
+    const current = this.getSettings();
+    const nextOpen =
+      typeof updates.participationOpen === 'boolean'
+        ? updates.participationOpen
+        : typeof updates.participationActive === 'boolean'
+        ? updates.participationActive
+        : current.participationOpen;
+    const nextProjectsEnabled =
+      typeof updates.projectsModuleEnabled === 'boolean'
+        ? updates.projectsModuleEnabled
+        : this.isProjectsModuleEnabled();
+
+    const nextSettings: ProjectSettings = {
+      ...current,
+      ...updates,
+      currentPhase: Math.min(10, Math.max(1, Number(updates.currentPhase ?? current.currentPhase) || 1)),
+      phaseName: clampString(updates.phaseName ?? current.phaseName ?? 'Luisteren', 100),
+      title: clampString(updates.title ?? current.title ?? INITIAL_SETTINGS.title, 200),
+      participationOpen: nextOpen,
+      participationActive: nextOpen,
+      projectsModuleEnabled: nextProjectsEnabled,
+      activeAnnouncement:
+        updates.activeAnnouncement !== undefined
+          ? clampString(updates.activeAnnouncement, 500)
+          : current.activeAnnouncement,
+    };
+
+    this.safeSetItem(STORAGE_KEYS.SETTINGS, JSON.stringify(nextSettings));
+    this.safeSetItem(STORAGE_KEYS.PROJECTS_MODULE_ENABLED, String(nextProjectsEnabled));
     this.notify();
-    void this.persistProjectSettings(settings);
+
+    return this.persistProjectSettings(nextSettings);
+  }
+
+  public async updatePhase(phaseNumber: number, phaseName?: string): Promise<PersistResult> {
+    const phaseNames = [
+      'Luisteren & Verkenning',
+      'Synthese van de inbreng',
+      'Ruimtelijke kaders & randvoorwaarden',
+      'Uitwerken van mogelijke scenario’s',
+      'Tweede participatieronde',
+      'Bestuurlijke besluitvorming',
+      'Vervolgstappen',
+    ];
+    return this.saveProjectSettings({
+      currentPhase: phaseNumber,
+      phaseName: phaseName || phaseNames[phaseNumber - 1] || `Fase ${phaseNumber}`,
+    });
   }
 
   // --- Map Ideas ---
@@ -959,40 +1043,67 @@ class ParticipationStore {
     return newIdea;
   }
 
-  public moderateIdea(id: string, newStatus: 'approved' | 'rejected') {
-    const ideas = this.getMapIdeas().map((i) => (i.id === id ? { ...i, status: newStatus } : i));
-    this.safeSetItem(STORAGE_KEYS.MAP_IDEAS, JSON.stringify(ideas));
-    this.notify();
-
-    if (db && this.isSystemAdmin()) {
-      void updateDoc(doc(db, 'mapIdeas', id), { status: newStatus }).catch((error) => {
-        logFirestoreError(error, OperationType.UPDATE, `mapIdeas/${id}`);
-      });
-    }
-  }
-
-  public approveAllPendingIdeas(): number {
-    const ideas = this.getMapIdeas();
-    const pendingIds: string[] = [];
-    const updated = ideas.map((i) => {
-      if (i.status === 'pending') {
-        pendingIds.push(i.id);
-        return { ...i, status: 'approved' as const };
+  public async moderateIdea(id: string, newStatus: 'approved' | 'rejected'): Promise<PersistResult> {
+    const existingList = this.getMapIdeas();
+    let updatedIdea: MapIdea | null = null;
+    const ideas = existingList.map((i) => {
+      if (i.id === id) {
+        updatedIdea = { ...i, status: newStatus };
+        return updatedIdea;
       }
       return i;
     });
-    if (pendingIds.length > 0) {
-      this.safeSetItem(STORAGE_KEYS.MAP_IDEAS, JSON.stringify(updated));
-      this.notify();
-      if (db && this.isSystemAdmin()) {
-        pendingIds.forEach((id) => {
-          void updateDoc(doc(db, 'mapIdeas', id), { status: 'approved' }).catch((error) => {
-            logFirestoreError(error, OperationType.UPDATE, `mapIdeas/${id}`);
-          });
-        });
-      }
+    this.safeSetItem(STORAGE_KEYS.MAP_IDEAS, JSON.stringify(ideas));
+    this.notify();
+
+    if (!db) return { ok: false, error: 'Firebase-verbinding niet beschikbaar.' };
+    if (!this.isSystemAdmin() || !auth?.currentUser) {
+      return { ok: false, error: 'Beheerderstoegang vereist om moderatie in Firebase op te slaan.' };
     }
-    return pendingIds.length;
+    if (!updatedIdea) {
+      return { ok: false, error: 'Kaartidee niet gevonden.' };
+    }
+
+    return this.persistMapIdea(updatedIdea);
+  }
+
+  public async approveAllPendingIdeas(): Promise<{ ok: boolean; count: number; error?: string }> {
+    const ideas = this.getMapIdeas();
+    const pendingIdeas: MapIdea[] = [];
+    const updated = ideas.map((i) => {
+      if (i.status === 'pending') {
+        const nextIdea: MapIdea = { ...i, status: 'approved' };
+        pendingIdeas.push(nextIdea);
+        return nextIdea;
+      }
+      return i;
+    });
+    if (pendingIdeas.length === 0) {
+      return { ok: true, count: 0 };
+    }
+
+    this.safeSetItem(STORAGE_KEYS.MAP_IDEAS, JSON.stringify(updated));
+    this.notify();
+
+    if (!db) return { ok: false, count: pendingIdeas.length, error: 'Firebase-verbinding niet beschikbaar.' };
+    if (!this.isSystemAdmin() || !auth?.currentUser) {
+      return {
+        ok: false,
+        count: pendingIdeas.length,
+        error: 'Log eerst in als beheerder om goedkeuring in Firebase op te slaan.',
+      };
+    }
+
+    const results = await Promise.all(pendingIdeas.map((idea) => this.persistMapIdea(idea)));
+    const firstFailed = results.find((r) => !r.ok);
+    if (firstFailed) {
+      return {
+        ok: false,
+        count: pendingIdeas.length,
+        error: firstFailed.error || 'Niet alle kaartideeën konden in Firebase worden goedgekeurd.',
+      };
+    }
+    return { ok: true, count: pendingIdeas.length };
   }
 
   // --- Map View Centralization (Admin) ---
@@ -1021,7 +1132,7 @@ class ParticipationStore {
     if (!db) {
       return { ok: false, error: 'Firebase-verbinding niet beschikbaar.' };
     }
-    if (!this.isSystemAdmin()) {
+    if (!this.isSystemAdmin() || !auth?.currentUser) {
       return { ok: false, error: 'Log in als beheerder om de standaard kaartweergave in Firebase op te slaan.' };
     }
 
@@ -1034,7 +1145,10 @@ class ParticipationStore {
       return { ok: true };
     } catch (error) {
       logFirestoreError(error, OperationType.WRITE, 'mapConfig/main');
-      return { ok: false, error: 'Kaartcentrering kon niet worden opgeslagen in Firebase.' };
+      return {
+        ok: false,
+        error: formatFirestoreSaveError(error, 'Kaartcentrering kon niet worden opgeslagen in Firebase.'),
+      };
     }
   }
 
@@ -1043,14 +1157,17 @@ class ParticipationStore {
     this.notify();
 
     if (!db) return { ok: false, error: 'Firebase-verbinding niet beschikbaar.' };
-    if (!this.isSystemAdmin()) return { ok: false, error: 'Beheerderstoegang vereist.' };
+    if (!this.isSystemAdmin() || !auth?.currentUser) return { ok: false, error: 'Beheerderstoegang vereist.' };
 
     try {
       await deleteDoc(doc(db, 'mapConfig', 'main'));
       return { ok: true };
     } catch (error) {
       logFirestoreError(error, OperationType.DELETE, 'mapConfig/main');
-      return { ok: false, error: 'Herstellen van kaartcentrering in Firebase is mislukt.' };
+      return {
+        ok: false,
+        error: formatFirestoreSaveError(error, 'Herstellen van kaartcentrering in Firebase is mislukt.'),
+      };
     }
   }
 
@@ -1085,15 +1202,25 @@ class ParticipationStore {
     }
   }
 
-  public deleteIdea(id: string) {
+  public async deleteIdea(id: string): Promise<PersistResult> {
     const ideas = this.getMapIdeas().filter((i) => i.id !== id);
     this.safeSetItem(STORAGE_KEYS.MAP_IDEAS, JSON.stringify(ideas));
     this.notify();
 
-    if (db && this.isSystemAdmin()) {
-      void deleteDoc(doc(db, 'mapIdeas', id)).catch((error) => {
-        logFirestoreError(error, OperationType.DELETE, `mapIdeas/${id}`);
-      });
+    if (!db) return { ok: false, error: 'Firebase-verbinding niet beschikbaar.' };
+    if (!this.isSystemAdmin() || !auth?.currentUser) {
+      return { ok: false, error: 'Log eerst in als beheerder om het kaartidee uit Firebase te verwijderen.' };
+    }
+
+    try {
+      await deleteDoc(doc(db, 'mapIdeas', id));
+      return { ok: true };
+    } catch (error) {
+      logFirestoreError(error, OperationType.DELETE, `mapIdeas/${id}`);
+      return {
+        ok: false,
+        error: formatFirestoreSaveError(error, 'Verwijderen van het kaartidee in Firebase is mislukt.'),
+      };
     }
   }
 
@@ -1114,7 +1241,7 @@ class ParticipationStore {
       };
     }
 
-    if (!this.isSystemAdmin()) {
+    if (!this.isSystemAdmin() || !auth?.currentUser) {
       return {
         ok: false,
         deletedCount: localCount,
@@ -1133,7 +1260,7 @@ class ParticipationStore {
       return {
         ok: false,
         deletedCount: localCount,
-        error: 'Verwijderen van alle kaartideeën in Firebase is mislukt.',
+        error: formatFirestoreSaveError(error, 'Verwijderen van alle kaartideeën in Firebase is mislukt.'),
       };
     }
   }
@@ -1509,12 +1636,12 @@ class ParticipationStore {
     return this.getMapIdeas();
   }
 
-  public approveIdea(id: string) {
-    this.moderateIdea(id, 'approved');
+  public approveIdea(id: string): Promise<PersistResult> {
+    return this.moderateIdea(id, 'approved');
   }
 
-  public rejectIdea(id: string) {
-    this.moderateIdea(id, 'rejected');
+  public rejectIdea(id: string): Promise<PersistResult> {
+    return this.moderateIdea(id, 'rejected');
   }
 
   public voteMapIdea(id: string): boolean {
@@ -1579,15 +1706,18 @@ class ParticipationStore {
     }
   }
 
-  public toggleParticipationActive(): boolean {
+  public async toggleParticipationActive(): Promise<{
+    ok: boolean;
+    active: boolean;
+    error?: string;
+  }> {
     const settings = this.getSettings();
-    const current = settings.participationActive ?? settings.participationOpen ?? true;
-    settings.participationActive = !current;
-    settings.participationOpen = !current;
-    this.safeSetItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
-    this.notify();
-    void this.persistProjectSettings(settings);
-    return settings.participationActive;
+    const nextActive = !(settings.participationActive ?? settings.participationOpen ?? true);
+    const result = await this.saveProjectSettings({
+      participationOpen: nextActive,
+      participationActive: nextActive,
+    });
+    return { ok: result.ok, active: nextActive, error: result.error };
   }
 
   // --- Projecten Module ---
@@ -1597,15 +1727,18 @@ class ParticipationStore {
     return val === 'true';
   }
 
-  public setProjectsModuleEnabled(enabled: boolean): void {
-    this.safeSetItem(STORAGE_KEYS.PROJECTS_MODULE_ENABLED, String(enabled));
-    this.notify();
+  public async setProjectsModuleEnabled(enabled: boolean): Promise<PersistResult> {
+    return this.saveProjectSettings({ projectsModuleEnabled: enabled });
   }
 
-  public toggleProjectsModule(): boolean {
-    const current = this.isProjectsModuleEnabled();
-    this.setProjectsModuleEnabled(!current);
-    return !current;
+  public async toggleProjectsModule(): Promise<{
+    ok: boolean;
+    enabled: boolean;
+    error?: string;
+  }> {
+    const next = !this.isProjectsModuleEnabled();
+    const result = await this.setProjectsModuleEnabled(next);
+    return { ok: result.ok, enabled: next, error: result.error };
   }
 
   // --- Systeembeheerder Layer & Google Account Authentication ---
@@ -1677,7 +1810,7 @@ class ParticipationStore {
       };
     }
 
-    if (!this.isSystemAdmin()) {
+    if (!this.isSystemAdmin() || !auth?.currentUser) {
       return {
         ok: false,
         error: 'Log eerst in als beheerder om het plangebied blijvend in Firebase op te slaan.',
@@ -1700,7 +1833,10 @@ class ParticipationStore {
       logFirestoreError(error, OperationType.WRITE, 'plangebied/main');
       return {
         ok: false,
-        error: 'Het plangebied kon niet worden opgeslagen in Firebase. Controleer je beheerderslogin en probeer opnieuw.',
+        error: formatFirestoreSaveError(
+          error,
+          'Het plangebied kon niet worden opgeslagen in Firebase.'
+        ),
       };
     }
   }

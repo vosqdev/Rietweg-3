@@ -107,6 +107,7 @@ export interface ProjectSettings {
   participationOpen: boolean;
   participationActive?: boolean;
   activeAnnouncement?: string;
+  projectsModuleEnabled?: boolean;
 }
 
 export interface Participant {

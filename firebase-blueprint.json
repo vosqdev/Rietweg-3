@@ -106,7 +106,8 @@
         "phaseName": { "type": "string", "maxLength": 100 },
         "title": { "type": "string", "maxLength": 200 },
         "participationOpen": { "type": "boolean" },
-        "activeAnnouncement": { "type": "string", "maxLength": 500 }
+        "activeAnnouncement": { "type": "string", "maxLength": 500 },
+        "projectsModuleEnabled": { "type": "boolean" }
       },
       "required": ["currentPhase", "phaseName", "title", "participationOpen"]
     },

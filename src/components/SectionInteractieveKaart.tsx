@@ -179,6 +179,9 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
   const [isSystemAdmin, setIsSystemAdmin] = useState<boolean>(store.isSystemAdmin());
   const [showPendingIdeas, setShowPendingIdeas] = useState<boolean>(true);
   const [notificationMsg, setNotificationMsg] = useState<string | null>(null);
+  const [notificationType, setNotificationType] = useState<'success' | 'error'>('success');
+  const [isSavingPlangebied, setIsSavingPlangebied] = useState<boolean>(false);
+  const [isSavingMapView, setIsSavingMapView] = useState<boolean>(false);
 
   // Woningbouwprojecten Module (Afbeelding 2) State
   const [projectsModuleEnabled, setProjectsModuleEnabled] = useState<boolean>(
@@ -202,7 +205,18 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
   const isPlangebiedEditModeRef = useRef<boolean>(false);
   isPlangebiedEditModeRef.current = isPlangebiedEditMode;
   const activePlangebiedCoordsRef = useRef<[number, number][]>(activePlangebiedCoords);
-  activePlangebiedCoordsRef.current = activePlangebiedCoords;
+  const noticeTimeoutRef = useRef<number | null>(null);
+
+  const showMapNotice = (msg: string, type: 'success' | 'error' = 'success', durationMs?: number) => {
+    setNotificationType(type);
+    setNotificationMsg(msg);
+    if (noticeTimeoutRef.current !== null) {
+      window.clearTimeout(noticeTimeoutRef.current);
+    }
+    noticeTimeoutRef.current = window.setTimeout(() => {
+      setNotificationMsg(null);
+    }, durationMs ?? (type === 'error' ? 6500 : 4500));
+  };
 
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [isPlacingPin, setIsPlacingPin] = useState(false);
@@ -936,18 +950,23 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
 
   // Administrator Action: Save current map view as default centralization for all users
   const handleSaveDefaultCentralization = async () => {
-    if (!mapInstanceRef.current) return;
+    if (!mapInstanceRef.current || isSavingMapView) return;
+    setIsSavingMapView(true);
     const center = mapInstanceRef.current.getCenter();
     const zoom = mapInstanceRef.current.getZoom();
     const result = await store.setMapView(center.lat, center.lng, zoom);
+    setIsSavingMapView(false);
     if (result.ok) {
-      setNotificationMsg(
-        `Standaard kaartcentrering opgeslagen in Firebase! (Lat: ${center.lat.toFixed(4)}, Lng: ${center.lng.toFixed(4)}, Zoom: ${zoom})`
+      showMapNotice(
+        `Standaard kaartcentrering opgeslagen in Firebase! (Lat: ${center.lat.toFixed(4)}, Lng: ${center.lng.toFixed(4)}, Zoom: ${zoom})`,
+        'success'
       );
     } else {
-      setNotificationMsg(result.error || 'Kaartcentrering kon niet in Firebase worden opgeslagen.');
+      showMapNotice(
+        result.error || 'Kaartcentrering kon niet in Firebase worden opgeslagen.',
+        'error'
+      );
     }
-    setTimeout(() => setNotificationMsg(null), 4500);
   };
 
   // Administrator Action: Reset default centralization
@@ -957,12 +976,11 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
     if (mapInstanceRef.current) {
       mapInstanceRef.current.setView([def.lat, def.lng], def.zoom);
     }
-    setNotificationMsg(
-      result.ok
-        ? 'Standaard kaartcentrering hersteld naar fabrieksinstelling.'
-        : result.error || 'Standaard kaartcentrering lokaal hersteld.'
-    );
-    setTimeout(() => setNotificationMsg(null), 4000);
+    if (result.ok) {
+      showMapNotice('Standaard kaartcentrering hersteld naar fabrieksinstelling.', 'success');
+    } else {
+      showMapNotice(result.error || 'Standaard kaartcentrering kon niet in Firebase worden hersteld.', 'error');
+    }
   };
 
   const handleClearAllMapIdeas = async () => {
@@ -972,15 +990,15 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
     setIsClearingAllIdeas(false);
     setConfirmClearAllIdeas(false);
     if (result.ok) {
-      setNotificationMsg(
+      showMapNotice(
         result.deletedCount > 0
           ? `Alle ${result.deletedCount} ideeën zijn definitief van de kaart en uit Firebase verwijderd.`
-          : 'Alle ideeën zijn van de kaart verwijderd.'
+          : 'Alle ideeën zijn van de kaart verwijderd.',
+        'success'
       );
     } else {
-      setNotificationMsg(result.error || 'Kon niet alle ideeën uit Firebase verwijderen.');
+      showMapNotice(result.error || 'Kon niet alle ideeën uit Firebase verwijderen.', 'error');
     }
-    setTimeout(() => setNotificationMsg(null), 5000);
   };
 
   const [vertexSyncVersion, setVertexSyncVersion] = useState(0);
@@ -1081,24 +1099,28 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
   };
 
   const handleSavePlangebiedEdit = async () => {
+    if (isSavingPlangebied) return;
     const coordsToSave = activePlangebiedCoordsRef.current;
     if (coordsToSave.length < 3) {
-      setNotificationMsg('Een plangebied heeft minimaal 3 hoekpunten nodig.');
-      setTimeout(() => setNotificationMsg(null), 3500);
+      showMapNotice('Een plangebied heeft minimaal 3 hoekpunten nodig.', 'error', 4000);
       return;
     }
 
+    setIsSavingPlangebied(true);
     const result = await store.setPlangebiedCoords(coordsToSave);
+    setIsSavingPlangebied(false);
+
     if (!result.ok) {
-      setNotificationMsg(
-        result.error || 'Opslaan van het plangebied in Firebase is mislukt. Controleer je beheerderslogin.'
+      showMapNotice(
+        result.error || 'Opslaan van het plangebied in Firebase is mislukt. Controleer je beheerderslogin.',
+        'error'
       );
-      setTimeout(() => setNotificationMsg(null), 6000);
       return;
     }
 
     setPlangebiedCoords(coordsToSave);
     setActivePlangebiedCoords(coordsToSave);
+    activePlangebiedCoordsRef.current = coordsToSave;
     setIsPlangebiedEditMode(false);
     isPlangebiedEditModeRef.current = false;
     const ha = calculatePolygonAreaHa(coordsToSave);
@@ -1112,8 +1134,7 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
         fillOpacity: 0.18,
       });
     }
-    setNotificationMsg(`✓ Nieuwe plangebiedcontour blijvend opgeslagen in Firebase (${ha} hectare)!`);
-    setTimeout(() => setNotificationMsg(null), 4500);
+    showMapNotice(`✓ Nieuwe plangebiedcontour blijvend opgeslagen in Firebase (${ha} hectare)!`, 'success');
   };
 
   const handleCancelPlangebiedEdit = () => {
@@ -1173,14 +1194,17 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
   };
 
   // Administrator Action: Approve all pending ideas in one click
-  const handleApproveAllPending = () => {
-    const count = store.approveAllPendingIdeas();
-    if (count > 0) {
-      setNotificationMsg(`${count} ideeën succesvol goedgekeurd en gepubliceerd op de kaart!`);
-    } else {
-      setNotificationMsg('Er waren geen ideeën in afwachting van goedkeuring.');
+  const handleApproveAllPending = async () => {
+    const result = await store.approveAllPendingIdeas();
+    if (!result.ok) {
+      showMapNotice(result.error || 'Goedkeuren in Firebase is mislukt.', 'error');
+      return;
     }
-    setTimeout(() => setNotificationMsg(null), 4500);
+    if (result.count > 0) {
+      showMapNotice(`${result.count} ideeën succesvol goedgekeurd en opgeslagen in Firebase!`, 'success');
+    } else {
+      showMapNotice('Er waren geen ideeën in afwachting van goedkeuring.', 'success');
+    }
   };
 
   const handleStartPlacing = () => {
@@ -1354,12 +1378,13 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
 
                 <button
                   type="button"
+                  disabled={isSavingMapView}
                   onClick={handleSaveDefaultCentralization}
-                  className="px-3 py-1.5 rounded-lg bg-[#2D5A3D] hover:bg-[#244730] text-white border border-[#4ADE80]/30 transition-colors flex items-center gap-1.5 font-semibold shadow-xs"
+                  className="px-3 py-1.5 rounded-lg bg-[#2D5A3D] hover:bg-[#244730] text-white border border-[#4ADE80]/30 transition-colors flex items-center gap-1.5 font-semibold shadow-xs disabled:opacity-60 cursor-pointer"
                   title="Huidig centrum en zoomniveau opslaan als standaard voor bezoekers"
                 >
                   <Save className="w-3.5 h-3.5 text-[#4ADE80]" />
-                  <span>Centrering opslaan</span>
+                  <span>{isSavingMapView ? 'Opslaan...' : 'Centrering opslaan'}</span>
                 </button>
 
                 <button
@@ -1476,16 +1501,23 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => {
-                    const next = store.toggleProjectsModule();
-                    setNotificationMsg(
-                      next
-                        ? '✓ Module Woningbouwprojecten is nu INGESCHAKELD en direct zichtbaar voor bezoekers!'
-                        : 'Module Woningbouwprojecten is nu UITGESCHAKELD voor reguliere bezoekers.'
-                    );
-                    setTimeout(() => setNotificationMsg(null), 4500);
+                  onClick={async () => {
+                    const result = await store.toggleProjectsModule();
+                    if (result.ok) {
+                      showMapNotice(
+                        result.enabled
+                          ? '✓ Module Woningbouwprojecten is nu INGESCHAKELD en opgeslagen in Firebase!'
+                          : 'Module Woningbouwprojecten is nu UITGESCHAKELD en opgeslagen in Firebase.',
+                        'success'
+                      );
+                    } else {
+                      showMapNotice(
+                        result.error || 'Opslaan van module-instelling in Firebase is mislukt.',
+                        'error'
+                      );
+                    }
                   }}
-                  className={`px-4 py-2 rounded-xl font-semibold text-xs transition-all flex items-center gap-2 shadow-md ${
+                  className={`px-4 py-2 rounded-xl font-semibold text-xs transition-all flex items-center gap-2 shadow-md cursor-pointer ${
                     projectsModuleEnabled
                       ? 'bg-[#E11D48] hover:bg-[#BE123C] text-white'
                       : 'bg-[#22C55E] hover:bg-[#16A34A] text-[#111411]'
@@ -1590,11 +1622,12 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
 
                     <button
                       type="button"
+                      disabled={isSavingPlangebied}
                       onClick={handleSavePlangebiedEdit}
-                      className="px-4 py-2 rounded-xl font-bold text-xs bg-[#22C55E] hover:bg-[#16A34A] text-[#111411] transition-all flex items-center gap-1.5 shadow-lg animate-pulse"
+                      className="px-4 py-2 rounded-xl font-bold text-xs bg-[#22C55E] hover:bg-[#16A34A] text-[#111411] transition-all flex items-center gap-1.5 shadow-lg disabled:opacity-60 cursor-pointer"
                     >
                       <Check className="w-4 h-4 text-[#111411]" />
-                      <span>Opslaan ({currentAreaHa} ha)</span>
+                      <span>{isSavingPlangebied ? 'Opslaan...' : `Opslaan (${currentAreaHa} ha)`}</span>
                     </button>
                   </>
                 )}
@@ -1764,8 +1797,18 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
 
               {/* Toast Notification Banner on Map */}
               {notificationMsg && (
-                <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 bg-[#1F2C21]/95 backdrop-blur-md border border-[#3D5A45] text-[#D5F5DC] px-4 py-2 rounded-xl text-xs flex items-center gap-2 shadow-2xl animate-fadeIn">
-                  <CheckCircle2 className="w-4 h-4 text-[#4ADE80] shrink-0" />
+                <div
+                  className={`absolute top-4 left-1/2 -translate-x-1/2 z-30 backdrop-blur-md px-4 py-2 rounded-xl text-xs flex items-center gap-2 shadow-2xl animate-fadeIn max-w-[90%] border ${
+                    notificationType === 'error'
+                      ? 'bg-[#3A1E1E]/95 border-[#7F1D1D] text-[#FCA5A5]'
+                      : 'bg-[#1F2C21]/95 border-[#3D5A45] text-[#D5F5DC]'
+                  }`}
+                >
+                  {notificationType === 'error' ? (
+                    <AlertTriangle className="w-4 h-4 text-[#F87171] shrink-0" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 text-[#4ADE80] shrink-0" />
+                  )}
                   <span className="font-medium">{notificationMsg}</span>
                 </div>
               )}

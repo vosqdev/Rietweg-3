@@ -19,6 +19,8 @@ import {
   CheckCircle2,
   Compass,
   Building2,
+  Save,
+  AlertCircle,
 } from 'lucide-react';
 import { store } from '../services/store';
 import { MapIdea, ParticipationResponse, NewsletterSubscription, ProjectSettings } from '../types';
@@ -33,7 +35,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
   const [adminUser, setAdminUser] = useState(store.getAdminUser());
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authError, setAuthError] = useState('');
-  const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const noticeTimerRef = React.useRef<number | null>(null);
   const [activeTab, setActiveTab] = useState<'ideas' | 'responses' | 'settings' | 'newsletter'>('ideas');
 
   const [ideas, setIdeas] = useState<MapIdea[]>(store.getAllIdeas());
@@ -43,6 +46,29 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
   const [confirmDeleteIdeaId, setConfirmDeleteIdeaId] = useState<string | null>(null);
   const [confirmDeleteAllIdeas, setConfirmDeleteAllIdeas] = useState<boolean>(false);
   const [isDeletingAllIdeas, setIsDeletingAllIdeas] = useState<boolean>(false);
+
+  // Draft settings state for explicit Save flow in Tab 4
+  const [draftPhase, setDraftPhase] = useState<number>(settings.currentPhase);
+  const [draftPhaseName, setDraftPhaseName] = useState<string>(settings.phaseName);
+  const [draftParticipationOpen, setDraftParticipationOpen] = useState<boolean>(
+    Boolean(settings.participationOpen ?? settings.participationActive ?? true)
+  );
+  const [draftProjectsModuleEnabled, setDraftProjectsModuleEnabled] = useState<boolean>(
+    store.isProjectsModuleEnabled()
+  );
+  const [draftAnnouncement, setDraftAnnouncement] = useState<string>(
+    settings.activeAnnouncement || ''
+  );
+  const [isSavingSettings, setIsSavingSettings] = useState<boolean>(false);
+
+  const syncDraftFromStore = () => {
+    const latest = store.getSettings();
+    setDraftPhase(latest.currentPhase);
+    setDraftPhaseName(latest.phaseName);
+    setDraftParticipationOpen(Boolean(latest.participationOpen ?? latest.participationActive ?? true));
+    setDraftProjectsModuleEnabled(store.isProjectsModuleEnabled());
+    setDraftAnnouncement(latest.activeAnnouncement || '');
+  };
 
   const refreshData = () => {
     setIsAuthenticated(store.isSystemAdmin());
@@ -54,10 +80,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
   };
 
   useEffect(() => {
-    setIsAuthenticated(store.isSystemAdmin());
-    setAdminUser(store.getAdminUser());
+    if (isOpen) {
+      refreshData();
+      syncDraftFromStore();
+    }
     const unsub = store.subscribe(refreshData);
-    return () => unsub();
+    return () => {
+      unsub();
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -82,9 +115,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
     setAdminUser(null);
   };
 
-  const showDownloadNotice = (label: string) => {
-    setDownloadSuccess(label);
-    setTimeout(() => setDownloadSuccess(null), 3500);
+  const showDownloadNotice = (label: string, type: 'success' | 'error' = 'success') => {
+    setNotice({ type, text: label });
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = window.setTimeout(() => {
+      setNotice(null);
+    }, type === 'error' ? 6500 : 4000);
   };
 
   const handleDownloadPlangebied = () => {
@@ -127,25 +165,41 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
     showDownloadNotice('Dashboard statistieken (.csv) gedownload!');
   };
 
-  if (!isOpen) return null;
-
-  const handleApproveIdea = (id: string) => {
-    store.approveIdea(id);
+  const handleApproveIdea = async (id: string) => {
+    const result = await store.approveIdea(id);
+    if (result.ok) {
+      showDownloadNotice('Kaartidee goedgekeurd en opgeslagen in Firebase.');
+    } else {
+      showDownloadNotice(result.error || 'Goedkeuren in Firebase is mislukt.', 'error');
+    }
   };
 
-  const handleApproveAllPending = () => {
-    const count = store.approveAllPendingIdeas();
-    showDownloadNotice(`${count} ideeën goedgekeurd voor de gebiedskaart!`);
+  const handleApproveAllPending = async () => {
+    const result = await store.approveAllPendingIdeas();
+    if (result.ok) {
+      showDownloadNotice(`${result.count} ideeën goedgekeurd en opgeslagen in Firebase!`);
+    } else {
+      showDownloadNotice(result.error || 'Goedkeuren in Firebase is mislukt.', 'error');
+    }
   };
 
-  const handleRejectIdea = (id: string) => {
-    store.rejectIdea(id);
+  const handleRejectIdea = async (id: string) => {
+    const result = await store.rejectIdea(id);
+    if (result.ok) {
+      showDownloadNotice('Kaartidee afgekeurd en bijgewerkt in Firebase.');
+    } else {
+      showDownloadNotice(result.error || 'Afkeuren in Firebase is mislukt.', 'error');
+    }
   };
 
-  const handleDeleteIdea = (id: string) => {
-    store.deleteIdea(id);
+  const handleDeleteIdea = async (id: string) => {
     setConfirmDeleteIdeaId(null);
-    showDownloadNotice('Kaartidee definitief verwijderd.');
+    const result = await store.deleteIdea(id);
+    if (result.ok) {
+      showDownloadNotice('Kaartidee definitief verwijderd uit Firebase.');
+    } else {
+      showDownloadNotice(result.error || 'Verwijderen uit Firebase is mislukt.', 'error');
+    }
   };
 
   const handleDeleteAllIdeas = async () => {
@@ -161,7 +215,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
           : 'Alle kaartideeën zijn verwijderd.'
       );
     } else {
-      showDownloadNotice(result.error || 'Kon niet alle ideeën uit Firebase verwijderen.');
+      showDownloadNotice(result.error || 'Kon niet alle ideeën uit Firebase verwijderen.', 'error');
     }
   };
 
@@ -189,13 +243,32 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
     document.body.removeChild(link);
   };
 
-  const handlePhaseChange = (phaseNumber: number, phaseName: string) => {
-    store.updatePhase(phaseNumber, phaseName);
+  const handleSaveSettings = async () => {
+    if (isSavingSettings) return;
+    setIsSavingSettings(true);
+    const result = await store.saveProjectSettings({
+      currentPhase: draftPhase,
+      phaseName: draftPhaseName,
+      participationOpen: draftParticipationOpen,
+      participationActive: draftParticipationOpen,
+      projectsModuleEnabled: draftProjectsModuleEnabled,
+      activeAnnouncement: draftAnnouncement,
+    });
+    setIsSavingSettings(false);
+    if (result.ok) {
+      syncDraftFromStore();
+      showDownloadNotice('✓ Alle projectinstellingen zijn blijvend opgeslagen in Firebase!');
+    } else {
+      showDownloadNotice(result.error || 'Opslaan van projectinstellingen in Firebase is mislukt.', 'error');
+    }
   };
 
-  const handleToggleParticipation = () => {
-    store.toggleParticipationActive();
-  };
+  const hasUnsavedSettings =
+    draftPhase !== settings.currentPhase ||
+    draftPhaseName !== settings.phaseName ||
+    draftParticipationOpen !== Boolean(settings.participationOpen ?? settings.participationActive ?? true) ||
+    draftProjectsModuleEnabled !== store.isProjectsModuleEnabled() ||
+    draftAnnouncement.trim() !== (settings.activeAnnouncement || '').trim();
 
   const pendingIdeasCount = ideas.filter((i) => i.status === 'pending').length;
 
@@ -247,10 +320,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
           </div>
         </div>
 
-        {downloadSuccess && (
-          <div className="bg-[#243527] border-b border-[#3D5A45] px-6 py-2.5 text-xs text-[#A3D9AE] flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-[#4ADE80]" />
-            <span>{downloadSuccess}</span>
+        {notice && (
+          <div
+            className={`px-6 py-2.5 text-xs flex items-center gap-2 border-b ${
+              notice.type === 'error'
+                ? 'bg-[#3A1E1E] border-[#7F1D1D] text-[#FCA5A5]'
+                : 'bg-[#243527] border-[#3D5A45] text-[#A3D9AE]'
+            }`}
+          >
+            {notice.type === 'error' ? (
+              <AlertCircle className="w-4 h-4 text-[#F87171] shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-[#4ADE80] shrink-0" />
+            )}
+            <span>{notice.text}</span>
           </div>
         )}
 
@@ -636,13 +719,39 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
 
           {/* TAB 4: SETTINGS & PHASE */}
           {activeTab === 'settings' && (
-            <div className="space-y-6 max-w-xl">
+            <div className="space-y-6 max-w-2xl">
+              {/* Save bar */}
+              <div className="p-4 rounded-xl bg-[#1F2C21] border border-[#3D5A45] flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs">
+                  <div className="font-bold text-[#FBF9F5] flex items-center gap-2">
+                    <span>Projectinstellingen opslaan in Firebase</span>
+                    {hasUnsavedSettings && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#854D0E] text-[#FEF3C7] text-[10px] font-bold">
+                        Niet-opgeslagen wijzigingen
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[#A3D9AE]/80 mt-0.5">
+                    Pas onderstaande instellingen aan en klik op Opslaan om ze blijvend voor alle bezoekers te bewaren.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isSavingSettings}
+                  onClick={handleSaveSettings}
+                  className="px-4 py-2 rounded-lg bg-[#22C55E] hover:bg-[#16A34A] text-[#111411] font-bold text-xs flex items-center gap-1.5 transition-colors shadow-sm disabled:opacity-60 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{isSavingSettings ? 'Bezig met opslaan...' : 'Instellingen opslaan'}</span>
+                </button>
+              </div>
+
               <div className="bg-[#242824] p-5 rounded-xl border border-[#3A403A] space-y-4">
                 <h4 className="text-sm font-bold text-[#FBF9F5]">
                   Fasering van het project instellen
                 </h4>
                 <p className="text-xs text-[#D5CDC0]">
-                  Huidige fase in navigatie en tijdlijn: <strong>Fase {settings.currentPhase} – {settings.phaseName}</strong>
+                  Geselecteerde fase: <strong>Fase {draftPhase} – {draftPhaseName}</strong>
                 </p>
 
                 <div className="space-y-2">
@@ -656,16 +765,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
                     { num: 7, name: 'Vervolgstappen' },
                   ].map((p) => (
                     <button
+                      type="button"
                       key={p.num}
-                      onClick={() => handlePhaseChange(p.num, p.name)}
-                      className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors flex justify-between ${
-                        settings.currentPhase === p.num
+                      onClick={() => {
+                        setDraftPhase(p.num);
+                        setDraftPhaseName(p.name);
+                      }}
+                      className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors flex justify-between cursor-pointer ${
+                        draftPhase === p.num
                           ? 'bg-[#3D5A45] text-white'
                           : 'bg-[#1A1D1A] text-[#D5CDC0] hover:bg-[#2A2E2A]'
                       }`}
                     >
                       <span>Fase {p.num}: {p.name}</span>
-                      {settings.currentPhase === p.num && <span>(Actief)</span>}
+                      {draftPhase === p.num && <span>(Geselecteerd)</span>}
                     </button>
                   ))}
                 </div>
@@ -675,21 +788,40 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
                 <h4 className="text-sm font-bold text-[#FBF9F5]">
                   Participatiestatus
                 </h4>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-xs text-[#D5CDC0]">
                     Inzendingen toestaan:{' '}
-                    <strong>{settings.participationActive ? 'Open' : 'Gesloten'}</strong>
+                    <strong>{draftParticipationOpen ? 'Open' : 'Gesloten'}</strong>
                   </span>
                   <button
-                    onClick={handleToggleParticipation}
-                    className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                      settings.participationActive
-                        ? 'bg-[#E11D48] text-white'
-                        : 'bg-[#3D5A45] text-white'
+                    type="button"
+                    onClick={() => setDraftParticipationOpen((prev) => !prev)}
+                    className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      draftParticipationOpen
+                        ? 'bg-[#E11D48] hover:bg-[#BE123C] text-white'
+                        : 'bg-[#3D5A45] hover:bg-[#2F4535] text-white'
                     }`}
                   >
-                    {settings.participationActive ? 'Participatie sluiten' : 'Participatie openen'}
+                    {draftParticipationOpen ? 'Zet op gesloten' : 'Zet op open'}
                   </button>
+                </div>
+              </div>
+
+              {/* Aankondiging / Projectmededeling */}
+              <div className="bg-[#242824] p-5 rounded-xl border border-[#3A403A] space-y-3">
+                <h4 className="text-sm font-bold text-[#FBF9F5]">
+                  Actuele projectmededeling
+                </h4>
+                <textarea
+                  value={draftAnnouncement}
+                  onChange={(e) => setDraftAnnouncement(e.target.value.slice(0, 500))}
+                  rows={3}
+                  maxLength={500}
+                  placeholder="Korte mededeling over de huidige participatiefase..."
+                  className="w-full rounded-lg bg-[#1A1D1A] border border-[#3A403A] px-3 py-2 text-xs text-[#FBF9F5] focus:outline-none focus:border-[#85A38C]"
+                />
+                <div className="text-[10px] text-[#8C7B6B] text-right font-mono-subtle">
+                  {draftAnnouncement.length} / 500 tekens
                 </div>
               </div>
 
@@ -702,12 +834,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
                   </h4>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      store.isProjectsModuleEnabled()
+                      draftProjectsModuleEnabled
                         ? 'bg-[#166534] text-[#DCFCE7]'
                         : 'bg-[#333] text-[#8C7B6B]'
                     }`}
                   >
-                    {store.isProjectsModuleEnabled() ? 'Actief' : 'Uitgeschakeld'}
+                    {draftProjectsModuleEnabled ? 'Actief' : 'Uitgeschakeld'}
                   </span>
                 </div>
                 <p className="text-xs text-[#D5CDC0] leading-relaxed">
@@ -715,27 +847,43 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
                 </p>
                 <div className="flex items-center justify-between pt-2 border-t border-[#333]">
                   <span className="text-xs text-[#8C7B6B]">
-                    Status voor bezoekers: <strong>{store.isProjectsModuleEnabled() ? 'Zichtbaar' : 'Verborgen'}</strong>
+                    Status voor bezoekers: <strong>{draftProjectsModuleEnabled ? 'Zichtbaar' : 'Verborgen'}</strong>
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      const next = store.toggleProjectsModule();
-                      setDownloadSuccess(
-                        next
-                          ? 'Module Woningbouwprojecten ingeschakeld op de kaart!'
-                          : 'Module Woningbouwprojecten uitgeschakeld voor bezoekers.'
-                      );
-                    }}
-                    className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                      store.isProjectsModuleEnabled()
+                    onClick={() => setDraftProjectsModuleEnabled((prev) => !prev)}
+                    className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      draftProjectsModuleEnabled
                         ? 'bg-[#E11D48] text-white hover:bg-[#BE123C]'
                         : 'bg-[#22C55E] text-[#111411] hover:bg-[#16A34A]'
                     }`}
                   >
-                    {store.isProjectsModuleEnabled() ? 'Module Uitschakelen' : 'Module Aanzetten'}
+                    {draftProjectsModuleEnabled ? 'Zet op uitgeschakeld' : 'Zet op actief'}
                   </button>
                 </div>
+              </div>
+
+              {/* Bottom Save CTA */}
+              <div className="flex items-center justify-end gap-3 pt-1">
+                {hasUnsavedSettings && (
+                  <button
+                    type="button"
+                    disabled={isSavingSettings}
+                    onClick={syncDraftFromStore}
+                    className="px-4 py-2 rounded-lg bg-[#242824] hover:bg-[#303630] border border-[#3A403A] text-xs text-[#D5CDC0] transition-colors cursor-pointer"
+                  >
+                    Wijzigingen terugdraaien
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={isSavingSettings}
+                  onClick={handleSaveSettings}
+                  className="px-5 py-2.5 rounded-lg bg-[#22C55E] hover:bg-[#16A34A] text-[#111411] font-bold text-xs flex items-center gap-2 transition-colors shadow-sm disabled:opacity-60 cursor-pointer"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{isSavingSettings ? 'Opslaan in Firebase...' : 'Instellingen opslaan'}</span>
+                </button>
               </div>
 
               {/* Kaart Centrering & Uitsnede */}
@@ -754,7 +902,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <a
-                    href="#interactieve-kaart"
+                    href="#kaart"
                     onClick={onClose}
                     className="px-3.5 py-2 rounded-lg bg-[#3D5A45] hover:bg-[#2F4535] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
                   >
@@ -763,11 +911,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
                   </a>
                   <button
                     type="button"
-                    onClick={() => {
-                      store.resetMapView();
-                      showDownloadNotice('Standaard kaartuitsnede hersteld naar fabrieksinstelling.');
+                    onClick={async () => {
+                      const result = await store.resetMapView();
+                      if (result.ok) {
+                        showDownloadNotice('Standaard kaartuitsnede hersteld in Firebase.');
+                      } else {
+                        showDownloadNotice(
+                          result.error || 'Herstellen van kaartuitsnede in Firebase is mislukt.',
+                          'error'
+                        );
+                      }
                     }}
-                    className="px-3 py-2 rounded-lg bg-[#1A1D1A] hover:bg-[#2A2E2A] text-[#8C7B6B] hover:text-[#D5CDC0] border border-[#333] text-xs transition-colors"
+                    className="px-3 py-2 rounded-lg bg-[#1A1D1A] hover:bg-[#2A2E2A] text-[#8C7B6B] hover:text-[#D5CDC0] border border-[#333] text-xs transition-colors cursor-pointer"
                   >
                     Herstel fabrieksinstelling
                   </button>

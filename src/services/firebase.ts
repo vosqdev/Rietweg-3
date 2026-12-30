@@ -14,7 +14,15 @@ import {
   getDocFromServer,
   Firestore,
 } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+const firebaseConfig = {
+  apiKey: 'AIzaSyD6Y1pUrIo4nucDkDMq3Ak_v62oUx_gH5I',
+  authDomain: 'gen-lang-client-0453551289.firebaseapp.com',
+  projectId: 'gen-lang-client-0453551289',
+  storageBucket: 'gen-lang-client-0453551289.firebasestorage.app',
+  messagingSenderId: '87418842984',
+  appId: '1:87418842984:web:59d473f1da33cc404db0dd',
+  firestoreDatabaseId: 'rietweg',
+};
 
 let app: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
