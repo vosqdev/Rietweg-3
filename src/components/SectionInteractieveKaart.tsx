@@ -36,6 +36,7 @@ import {
   Edit3,
   Download,
   Undo2,
+  Trash2,
 } from 'lucide-react';
 import { submitNetlifyForm } from '../services/netlifyForms';
 import {
@@ -184,7 +185,9 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
     store.isProjectsModuleEnabled()
   );
   const [showIdeasLayer, setShowIdeasLayer] = useState<boolean>(true);
-  const [showProjectsLayer, setShowProjectsLayer] = useState<boolean>(true);
+  const [showProjectsLayer, setShowProjectsLayer] = useState<boolean>(false);
+  const [confirmClearAllIdeas, setConfirmClearAllIdeas] = useState<boolean>(false);
+  const [isClearingAllIdeas, setIsClearingAllIdeas] = useState<boolean>(false);
   const [selectedProjectKern, setSelectedProjectKern] = useState<string>('Alle kernen');
   const [selectedProjectStatus, setSelectedProjectStatus] = useState<string>('Alle statussen');
   const [projectSearchQuery, setProjectSearchQuery] = useState<string>('');
@@ -962,6 +965,24 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
     setTimeout(() => setNotificationMsg(null), 4000);
   };
 
+  const handleClearAllMapIdeas = async () => {
+    if (isClearingAllIdeas) return;
+    setIsClearingAllIdeas(true);
+    const result = await store.deleteAllIdeas();
+    setIsClearingAllIdeas(false);
+    setConfirmClearAllIdeas(false);
+    if (result.ok) {
+      setNotificationMsg(
+        result.deletedCount > 0
+          ? `Alle ${result.deletedCount} ideeën zijn definitief van de kaart en uit Firebase verwijderd.`
+          : 'Alle ideeën zijn van de kaart verwijderd.'
+      );
+    } else {
+      setNotificationMsg(result.error || 'Kon niet alle ideeën uit Firebase verwijderen.');
+    }
+    setTimeout(() => setNotificationMsg(null), 5000);
+  };
+
   const [vertexSyncVersion, setVertexSyncVersion] = useState(0);
 
   // Handle vertex markers rendering when in plangebied editing mode
@@ -1371,21 +1392,57 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
                 </span>
               </div>
 
-              {pendingIdeas.length > 0 && (
-                <div className="flex items-center gap-2">
-                  <span className="text-[#F59E0B] font-medium flex items-center gap-1">
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    <span>{pendingIdeas.length} idee(ën) wachten op goedkeuring</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleApproveAllPending}
-                    className="px-2.5 py-1 rounded-md bg-[#F59E0B] hover:bg-[#D97706] text-[#1A1D1A] font-bold text-[10px] transition-colors"
-                  >
-                    ✓ Alles nu goedkeuren
-                  </button>
-                </div>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {pendingIdeas.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[#F59E0B] font-medium flex items-center gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>{pendingIdeas.length} idee(ën) wachten op goedkeuring</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleApproveAllPending}
+                      className="px-2.5 py-1 rounded-md bg-[#F59E0B] hover:bg-[#D97706] text-[#1A1D1A] font-bold text-[10px] transition-colors cursor-pointer"
+                    >
+                      ✓ Alles nu goedkeuren
+                    </button>
+                  </div>
+                )}
+
+                {allIdeas.length > 0 &&
+                  (!confirmClearAllIdeas ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearAllIdeas(true)}
+                      className="px-2.5 py-1 rounded-md bg-[#3A1E1E] hover:bg-[#522626] border border-[#7F1D1D] text-[#FCA5A5] font-semibold text-[10px] flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Alle ideeën van kaart verwijderen ({allIdeas.length})</span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-1.5 bg-[#3A1E1E] border border-[#7F1D1D] px-2 py-1 rounded-md">
+                      <span className="text-[10px] text-[#FCA5A5] font-semibold">
+                        Alle {allIdeas.length} verwijderen?
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isClearingAllIdeas}
+                        onClick={handleClearAllMapIdeas}
+                        className="px-2 py-0.5 rounded bg-[#E11D48] hover:bg-[#BE123C] text-white font-bold text-[10px] disabled:opacity-60 cursor-pointer"
+                      >
+                        {isClearingAllIdeas ? 'Bezig...' : 'Ja, wis alles'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isClearingAllIdeas}
+                        onClick={() => setConfirmClearAllIdeas(false)}
+                        className="px-2 py-0.5 rounded bg-[#242824] hover:bg-[#333] text-[#D5CDC0] text-[10px] cursor-pointer"
+                      >
+                        Annuleer
+                      </button>
+                    </div>
+                  ))}
+              </div>
             </div>
 
             {/* Row 3: BEHEERDER TOGGLE VOOR WONINGBOUWPROJECTEN MODULE (AFBEELDING 2) */}

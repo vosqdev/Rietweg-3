@@ -40,6 +40,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
   const [responses, setResponses] = useState<ParticipationResponse[]>(store.getResponses());
   const [newsletters, setNewsletters] = useState<NewsletterSubscription[]>(store.getNewsletters());
   const [settings, setSettings] = useState<ProjectSettings>(store.getSettings());
+  const [confirmDeleteIdeaId, setConfirmDeleteIdeaId] = useState<string | null>(null);
+  const [confirmDeleteAllIdeas, setConfirmDeleteAllIdeas] = useState<boolean>(false);
+  const [isDeletingAllIdeas, setIsDeletingAllIdeas] = useState<boolean>(false);
 
   const refreshData = () => {
     setIsAuthenticated(store.isSystemAdmin());
@@ -140,8 +143,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
   };
 
   const handleDeleteIdea = (id: string) => {
-    if (window.confirm('Weet je zeker dat je dit idee wilt verwijderen?')) {
-      store.deleteIdea(id);
+    store.deleteIdea(id);
+    setConfirmDeleteIdeaId(null);
+    showDownloadNotice('Kaartidee definitief verwijderd.');
+  };
+
+  const handleDeleteAllIdeas = async () => {
+    if (isDeletingAllIdeas) return;
+    setIsDeletingAllIdeas(true);
+    const result = await store.deleteAllIdeas();
+    setIsDeletingAllIdeas(false);
+    setConfirmDeleteAllIdeas(false);
+    if (result.ok) {
+      showDownloadNotice(
+        result.deletedCount > 0
+          ? `Alle ${result.deletedCount} kaartideeën zijn verwijderd uit de kaart en Firebase.`
+          : 'Alle kaartideeën zijn verwijderd.'
+      );
+    } else {
+      showDownloadNotice(result.error || 'Kon niet alle ideeën uit Firebase verwijderen.');
     }
   };
 
@@ -379,16 +399,51 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
                 <div>
                   <span>Totaal {ideas.length} ideeën geregistreerd ({ideas.filter((i) => i.status === 'pending').length} in afwachting).</span>
                 </div>
-                {ideas.some((i) => i.status === 'pending') && (
-                  <button
-                    type="button"
-                    onClick={handleApproveAllPending}
-                    className="px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-[#1A1D1A] font-bold text-xs flex items-center gap-1.5 transition-colors shadow-xs"
-                  >
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    <span>Keur alle ({ideas.filter((i) => i.status === 'pending').length}) direct goed</span>
-                  </button>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {ideas.some((i) => i.status === 'pending') && (
+                    <button
+                      type="button"
+                      onClick={handleApproveAllPending}
+                      className="px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-[#1A1D1A] font-bold text-xs flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                    >
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      <span>Keur alle ({ideas.filter((i) => i.status === 'pending').length}) direct goed</span>
+                    </button>
+                  )}
+                  {ideas.length > 0 &&
+                    (!confirmDeleteAllIdeas ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteAllIdeas(true)}
+                        className="px-3 py-1.5 rounded-lg bg-[#3A1E1E] hover:bg-[#522626] border border-[#7F1D1D] text-[#FCA5A5] font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Alle kaartideeën verwijderen ({ideas.length})</span>
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-1.5 bg-[#3A1E1E] border border-[#7F1D1D] px-2.5 py-1 rounded-lg">
+                        <span className="text-[11px] text-[#FCA5A5] font-semibold">
+                          Alle {ideas.length} wissen?
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isDeletingAllIdeas}
+                          onClick={handleDeleteAllIdeas}
+                          className="px-2.5 py-1 rounded bg-[#E11D48] hover:bg-[#BE123C] text-white font-bold text-[11px] disabled:opacity-60 cursor-pointer"
+                        >
+                          {isDeletingAllIdeas ? 'Bezig...' : 'Ja, verwijder alles'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isDeletingAllIdeas}
+                          onClick={() => setConfirmDeleteAllIdeas(false)}
+                          className="px-2 py-1 rounded bg-[#242824] hover:bg-[#333] text-[#D5CDC0] text-[11px] cursor-pointer"
+                        >
+                          Annuleer
+                        </button>
+                      </div>
+                    ))}
+                </div>
               </div>
 
               <div className="space-y-3">
@@ -461,13 +516,33 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
                         </button>
                       )}
 
-                      <button
-                        onClick={() => handleDeleteIdea(idea.id)}
-                        className="p-1.5 rounded-lg hover:bg-[#E11D48]/20 text-[#E11D48]"
-                        title="Verwijder definitief"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {confirmDeleteIdeaId === idea.id ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteIdea(idea.id)}
+                            className="px-2.5 py-1 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold cursor-pointer"
+                          >
+                            Verwijder
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteIdeaId(null)}
+                            className="px-2 py-1 rounded-lg bg-[#2A2E2A] hover:bg-[#333] text-[#D5CDC0] text-xs cursor-pointer"
+                          >
+                            Annuleer
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteIdeaId(idea.id)}
+                          className="p-1.5 rounded-lg hover:bg-[#E11D48]/20 text-[#E11D48] cursor-pointer"
+                          title="Verwijder definitief"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}

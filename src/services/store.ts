@@ -46,6 +46,7 @@ const STORAGE_KEYS = {
   COOKIE_CONSENT: 'drn_cookie_consent_v3',
   PROJECTS_MODULE_ENABLED: 'drn_projects_module_enabled_v3',
   NEWSLETTER: 'drn_newsletter_v3',
+  MAP_CLEANUP_VERSION: 'drn_map_clean_20261230_v1',
 };
 
 const VALID_IDEA_CATEGORIES: ReadonlySet<CategoryType> = new Set([
@@ -431,6 +432,11 @@ class ParticipationStore {
   }
 
   private ensureInitialized() {
+    if (!this.safeGetItem(STORAGE_KEYS.MAP_CLEANUP_VERSION)) {
+      this.safeSetItem(STORAGE_KEYS.MAP_IDEAS, JSON.stringify([]));
+      this.safeSetItem(STORAGE_KEYS.PROJECTS_MODULE_ENABLED, 'false');
+      this.safeSetItem(STORAGE_KEYS.MAP_CLEANUP_VERSION, '1');
+    }
     if (!this.safeGetItem(STORAGE_KEYS.SETTINGS)) {
       this.safeSetItem(STORAGE_KEYS.SETTINGS, JSON.stringify(INITIAL_SETTINGS));
     }
@@ -1091,6 +1097,47 @@ class ParticipationStore {
     }
   }
 
+  public async deleteAllIdeas(): Promise<{
+    ok: boolean;
+    deletedCount: number;
+    error?: string;
+  }> {
+    const localCount = this.getMapIdeas().length;
+    this.safeSetItem(STORAGE_KEYS.MAP_IDEAS, JSON.stringify([]));
+    this.notify();
+
+    if (!db) {
+      return {
+        ok: false,
+        deletedCount: localCount,
+        error: 'Kaart lokaal geleegd, maar Firebase-verbinding is niet beschikbaar.',
+      };
+    }
+
+    if (!this.isSystemAdmin()) {
+      return {
+        ok: false,
+        deletedCount: localCount,
+        error: 'Log eerst in als beheerder om alle kaartideeën ook uit Firebase te verwijderen.',
+      };
+    }
+
+    try {
+      const snap = await getDocs(query(collection(db, 'mapIdeas'), limit(300)));
+      await Promise.all(snap.docs.map((d) => deleteDoc(doc(db, 'mapIdeas', d.id))));
+      this.safeSetItem(STORAGE_KEYS.MAP_IDEAS, JSON.stringify([]));
+      this.notify();
+      return { ok: true, deletedCount: Math.max(snap.size, localCount) };
+    } catch (error) {
+      logFirestoreError(error, OperationType.DELETE, 'mapIdeas');
+      return {
+        ok: false,
+        deletedCount: localCount,
+        error: 'Verwijderen van alle kaartideeën in Firebase is mislukt.',
+      };
+    }
+  }
+
   public toggleVote(ideaId: string): boolean {
     const hasVoted = this.participant.votedIdeaIds.includes(ideaId);
     const ideas = this.getMapIdeas();
@@ -1546,7 +1593,7 @@ class ParticipationStore {
   // --- Projecten Module ---
   public isProjectsModuleEnabled(): boolean {
     const val = this.safeGetItem(STORAGE_KEYS.PROJECTS_MODULE_ENABLED);
-    if (val === null) return true;
+    if (val === null) return false;
     return val === 'true';
   }
 
@@ -1697,7 +1744,7 @@ class ParticipationStore {
         geometrie_type: 'Polygon EPSG:4326',
         export_datum: new Date().toISOString(),
         bron: 'Platform denkmee.com · Participatieplatform Rietweg 3 Dronten',
-        contact: 'info@denkmee.com',
+        contact: 'www.denkmee.com',
       },
       features: [
         {

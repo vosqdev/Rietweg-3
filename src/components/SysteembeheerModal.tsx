@@ -197,7 +197,7 @@ export const SysteembeheerModal: React.FC<SysteembeheerModalProps> = ({
 
               <div className="space-y-3">
                 {errorMessage && (
-                  <div className="flex items-start gap-2 p-3 rounded-xl bg-[#3A1E1E] border border-[#7F1D1D] text-xs text-[#FCA5A5]">
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-[#3A1E1E] border border-[#7F1D1D] text-xs text-[#FCA5A5] leading-relaxed break-words">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{errorMessage}</span>
                   </div>

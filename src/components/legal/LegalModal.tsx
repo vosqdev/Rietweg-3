@@ -158,8 +158,13 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   </p>
                   <p>
                     Deze website is onderdeel van platform <strong>denkmee.com</strong>. Heb je vragen, feedback of opmerkingen over de gegevensverwerking? Neem gerust contact op via{' '}
-                    <a href="mailto:info@denkmee.com" className="text-[#3D5A45] underline font-semibold hover:text-[#1A1D1A]">
-                      info@denkmee.com
+                    <a
+                      href="https://www.denkmee.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#3D5A45] underline font-semibold hover:text-[#1A1D1A]"
+                    >
+                      www.denkmee.com
                     </a>.
                   </p>
                 </div>
@@ -394,8 +399,13 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                 </h3>
                 <p>
                   Deze website is onderdeel van platform denkmee.com. Heb je vragen, feedback of opmerkingen over de gegevensverwerking? Neem gerust contact op via{' '}
-                  <a href="mailto:info@denkmee.com" className="text-[#3D5A45] underline font-semibold">
-                    info@denkmee.com
+                  <a
+                    href="https://www.denkmee.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#3D5A45] underline font-semibold"
+                  >
+                    www.denkmee.com
                   </a>.
                 </p>
               </section>

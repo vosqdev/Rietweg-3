@@ -177,7 +177,10 @@ export async function signInAdminWithGoogle(): Promise<{
 
     return { ok: true, user: verifiedAdmin };
   } catch (error: unknown) {
+    console.error('Google sign-in error:', error);
     const code = (error as { code?: string })?.code || '';
+    const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
       return {
         ok: false,
@@ -190,9 +193,33 @@ export async function signInAdminWithGoogle(): Promise<{
         error: 'Pop-ups worden geblokkeerd door je browser. Sta pop-ups toe om met Google in te loggen.',
       };
     }
+    if (code === 'auth/unauthorized-domain') {
+      return {
+        ok: false,
+        error: `Het domein "${hostname || 'deze website'}" staat nog niet bij de geautoriseerde domeinen in Firebase Authentication. Voeg "${hostname || 'dit domein'}" toe in Firebase Console → Authentication → Settings → Authorized domains (project: ${firebaseConfig.projectId}).`,
+      };
+    }
+    if (code === 'auth/operation-not-allowed') {
+      return {
+        ok: false,
+        error: 'Inloggen met Google is nog niet ingeschakeld in Firebase Console → Authentication → Sign-in method.',
+      };
+    }
+    if (code === 'auth/network-request-failed') {
+      return {
+        ok: false,
+        error: 'Netwerkfout bij verbinden met Google. Controleer je internetverbinding of schakel een eventuele adblocker tijdelijk uit.',
+      };
+    }
+    if (code.includes('api-key')) {
+      return {
+        ok: false,
+        error: 'De Firebase API-sleutel is ongeldig of geblokkeerd voor dit domein. Controleer de API-sleutel in Google Cloud Console.',
+      };
+    }
     return {
       ok: false,
-      error: 'Inloggen met Google is mislukt. Probeer het opnieuw.',
+      error: `Inloggen met Google is mislukt${code ? ` (${code})` : ''}. Probeer het opnieuw.`,
     };
   }
 }
