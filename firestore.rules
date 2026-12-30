@@ -1,0 +1,277 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email == 'vosqdevelopment@gmail.com';
+    }
+
+    // Validation blueprints
+
+    function isValidPlangebied(data) {
+      return data.keys().hasAll(['id', 'points', 'areaHa', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'points', 'areaHa', 'updatedAt'])
+        && isValidId(data.id)
+        && data.points is list
+        && data.points.size() >= 3 && data.points.size() <= 200
+        && data.points[0] is map
+        && data.points[0].keys().hasAll(['lat', 'lng'])
+        && data.points[0].keys().hasOnly(['lat', 'lng'])
+        && data.points[0].lat is number && data.points[0].lat >= -90 && data.points[0].lat <= 90
+        && data.points[0].lng is number && data.points[0].lng >= -180 && data.points[0].lng <= 180
+        && data.areaHa is number && data.areaHa >= 0 && data.areaHa <= 100000
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidMapConfig(data) {
+      return data.keys().hasAll(['id', 'lat', 'lng', 'zoom', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'lat', 'lng', 'zoom', 'updatedAt'])
+        && isValidId(data.id)
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.zoom is number && data.zoom >= 1 && data.zoom <= 22
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidMapIdea(data) {
+      return data.keys().hasAll(['id', 'category', 'title', 'description', 'lat', 'lng', 'status', 'votesCount', 'createdAt'])
+        && data.keys().hasOnly(['id', 'category', 'title', 'description', 'lat', 'lng', 'authorName', 'status', 'votesCount', 'createdAt'])
+        && isValidId(data.id)
+        && data.category in ['idee', 'groen', 'wonen', 'verkeer', 'water', 'natuur', 'energie', 'behouden', 'aandachtspunt']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.votesCount is number && data.votesCount >= 0 && data.votesCount <= 100000
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64
+        && (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 120));
+    }
+
+    function isValidResponse(data) {
+      return data.keys().hasAll(['id', 'participantId', 'type', 'createdAt'])
+        && data.keys().hasOnly(['id', 'participantId', 'type', 'selectedKeys', 'customText', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.participantId)
+        && data.type in ['priorities', 'target_groups', 'wat_moet_blijven', 'variant_preference', 'woonwens']
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64
+        && (!('selectedKeys' in data) || (data.selectedKeys is list && data.selectedKeys.size() <= 20 && (data.selectedKeys.size() == 0 || data.selectedKeys[0] is string)))
+        && (!('customText' in data) || (data.customText is string && data.customText.size() <= 3000));
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['id', 'participantId', 'message', 'createdAt'])
+        && data.keys().hasOnly(['id', 'participantId', 'name', 'email', 'message', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.participantId)
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 3000
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64
+        && (!('name' in data) || (data.name is string && data.name.size() <= 120))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 256));
+    }
+
+    function isValidNewsletter(data) {
+      return data.keys().hasAll(['id', 'email', 'isResident', 'keepUpdatedOnEvents', 'createdAt'])
+        && data.keys().hasOnly(['id', 'email', 'isResident', 'keepUpdatedOnEvents', 'createdAt'])
+        && isValidId(data.id)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 256
+        && data.isResident is bool
+        && data.keepUpdatedOnEvents is bool
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64;
+    }
+
+    function isValidProjectSettings(data) {
+      return data.keys().hasAll(['currentPhase', 'phaseName', 'title', 'participationOpen'])
+        && data.keys().hasOnly(['currentPhase', 'phaseName', 'title', 'participationOpen', 'activeAnnouncement'])
+        && data.currentPhase is number && data.currentPhase >= 1 && data.currentPhase <= 10
+        && data.phaseName is string && data.phaseName.size() >= 1 && data.phaseName.size() <= 100
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.participationOpen is bool
+        && (!('activeAnnouncement' in data) || (data.activeAnnouncement is string && data.activeAnnouncement.size() <= 500));
+    }
+
+    function isValidAgendaEvent(data) {
+      return data.keys().hasAll(['id', 'title', 'date', 'time', 'location'])
+        && data.keys().hasOnly(['id', 'title', 'type', 'date', 'time', 'location', 'description', 'spotsTotal', 'spotsBooked'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 50
+        && data.time is string && data.time.size() >= 1 && data.time.size() <= 50
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 200
+        && (!('type' in data) || (data.type is string && data.type.size() <= 50))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 2000))
+        && (!('spotsTotal' in data) || (data.spotsTotal is number && data.spotsTotal >= 0 && data.spotsTotal <= 10000))
+        && (!('spotsBooked' in data) || (data.spotsBooked is number && data.spotsBooked >= 0 && data.spotsBooked <= 10000));
+    }
+
+    function isValidLogbookEntry(data) {
+      return data.keys().hasAll(['id', 'date', 'title', 'summary', 'content', 'tag'])
+        && data.keys().hasOnly(['id', 'date', 'title', 'summary', 'content', 'tag'])
+        && isValidId(data.id)
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 64
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 3000
+        && data.tag is string && data.tag.size() >= 1 && data.tag.size() <= 50;
+    }
+
+    // Admins collection disabled: only vosqdevelopment@gmail.com (Google Auth) is authorized
+    match /admins/{adminId} {
+      allow read, write: if false;
+    }
+
+    // Participants collection: strictly admin-only read to isolate PII
+    match /participants/{participantId} {
+      allow get: if isValidId(participantId) && isAdmin();
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // Plangebied polygon boundary: public single-doc get, strictly admin write
+    match /plangebied/{configId} {
+      allow get: if isValidId(configId);
+      allow create, update: if isValidId(configId)
+        && isAdmin()
+        && isValidPlangebied(incoming())
+        && incoming().id == configId;
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    // Map default center & zoom configuration: public single-doc get, strictly admin write
+    match /mapConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow create, update: if isValidId(configId)
+        && isAdmin()
+        && isValidMapConfig(incoming())
+        && incoming().id == configId;
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    // Map ideas: public read for approved ideas only; admins can moderate all
+    match /mapIdeas/{ideaId} {
+      allow get: if isValidId(ideaId) && (existing().status == 'approved' || isAdmin());
+      allow list: if existing().status == 'approved' || isAdmin();
+      allow create: if isValidId(ideaId)
+        && isValidMapIdea(incoming())
+        && incoming().id == ideaId
+        && (
+          (incoming().status == 'pending' && incoming().votesCount >= 0 && incoming().votesCount <= 1) ||
+          isAdmin()
+        );
+      allow update: if isValidId(ideaId)
+        && isValidMapIdea(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (existing().status == 'approved'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['votesCount'])
+            && (incoming().votesCount == existing().votesCount + 1 || incoming().votesCount == existing().votesCount - 1))
+        );
+      allow delete: if isValidId(ideaId) && isAdmin();
+    }
+
+    // Anonymous public participation responses (no PII): public submission & aggregate reads; admin moderation
+    match /responses/{responseId} {
+      allow get: if isValidId(responseId)
+        && (existing().type in ['priorities', 'target_groups', 'wat_moet_blijven', 'variant_preference', 'woonwens'] || isAdmin());
+      allow list: if existing().type in ['priorities', 'target_groups', 'wat_moet_blijven', 'variant_preference', 'woonwens'] || isAdmin();
+      allow create: if isValidId(responseId)
+        && isValidResponse(incoming())
+        && incoming().id == responseId;
+      allow update: if isValidId(responseId)
+        && isAdmin()
+        && isValidResponse(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(responseId) && isAdmin();
+    }
+
+    // Direct contact questions (PII isolated): public create, strictly admin-only read/delete
+    match /contactMessages/{messageId} {
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId)
+        && isValidContactMessage(incoming())
+        && incoming().id == messageId;
+      allow update: if isValidId(messageId)
+        && isAdmin()
+        && isValidContactMessage(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // Newsletter subscriptions (PII isolated): public create, strictly admin-only read/delete
+    match /newsletters/{subId} {
+      allow get: if isValidId(subId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(subId)
+        && isValidNewsletter(incoming())
+        && incoming().id == subId;
+      allow update: if isValidId(subId)
+        && isAdmin()
+        && isValidNewsletter(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(subId) && isAdmin();
+    }
+
+    // Global project settings: public single-doc get, admin-only write
+    match /projectSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidProjectSettings(incoming());
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // Events: public editorial read, admin-only write
+    match /events/{eventId} {
+      allow get: if isValidId(eventId);
+      allow list: if true;
+      allow create, update: if isValidId(eventId)
+        && isAdmin()
+        && isValidAgendaEvent(incoming())
+        && incoming().id == eventId;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // Logbook / News: public editorial read, admin-only write
+    match /news/{newsId} {
+      allow get: if isValidId(newsId);
+      allow list: if true;
+      allow create, update: if isValidId(newsId)
+        && isAdmin()
+        && isValidLogbookEntry(incoming())
+        && incoming().id == newsId;
+      allow delete: if isValidId(newsId) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="nl" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rietweg 3 Dronten — Buurthub &amp; Open Participatie (Rotonde N309)</title>
+    <meta name="description" content="Denk mee over de toekomst van Rietweg 3 in Dronten (rotonde N309): een innovatieve Buurthub met drie opties — Store-in-Store (supermarkt + sport/horeca), Mobiliteitshub (OV &amp; auto's) of SmartHub (combinatie van Optie 1 en 2 met solarparking, energieopwek &amp; opslag)." />
+    <meta name="keywords" content="Dronten, Rietweg 3, rotonde N309, Buurthub, Store-in-Store, supermarkt, sport, horeca, Mobiliteitshub, Ontwikkelperspectief Dronten, SmartHub, solarparking, energieopwekking, energieopslag, warmte-uitwisseling, gemeente Dronten, participatie, circulaire oplossingen, Flevoland" />
+    <meta name="robots" content="index, follow" />
+    <meta name="author" content="Platform denkmee.com | VOVON" />
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="nl_NL" />
+    <meta property="og:site_name" content="Rietweg 3 Dronten · Buurthub" />
+    <meta property="og:title" content="Rietweg 3 Dronten — Buurthub &amp; Open Participatie (Rotonde N309)" />
+    <meta property="og:description" content="Verken de toekomstbestendige Buurthub aan de Rietweg 3 in Dronten (rotonde N309). Vergelijk het Store-in-Store concept, de Mobiliteitshub en de SmartHub en deel direct uw mening." />
+    
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Rietweg 3 Dronten — Buurthub &amp; Open Participatie (Rotonde N309)" />
+    <meta name="twitter:description" content="Verken de Buurthub aan de Rietweg 3 in Dronten (rotonde N309). Vergelijk de 3 opties en deel direct uw ideeën." />
+
+    <!-- Schema.org Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "Rietweg 3 Dronten — Buurthub & Participatie",
+      "url": "https://www.denkmee.com",
+      "description": "Digitaal participatieplatform voor de toekomst van Rietweg 3 in Dronten (rotonde N309): een multifunctionele Buurthub met keuze uit Store-in-Store, Mobiliteitshub of SmartHub.",
+      "inLanguage": "nl-NL",
+      "publisher": {
+        "@type": "Organization",
+        "name": "platform denkmee | VOVON",
+        "email": "info@denkmee.com"
+      }
+    }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: #F5F2EA;
+        color: #1E2B22;
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      }
+      #boot-shell {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        padding: 24px;
+        text-align: center;
+        background-color: #F5F2EA;
+        color: #1E2B22;
+      }
+      #boot-shell .boot-label {
+        font-size: 11px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        font-weight: 700;
+        color: #7A5328;
+      }
+      #boot-shell .boot-title {
+        font-size: 20px;
+        font-weight: 800;
+        margin: 0;
+      }
+      #boot-shell .boot-btn {
+        display: none;
+        margin-top: 8px;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 3px;
+        background: #B86B14;
+        color: #FFFFFF;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body class="bg-[#F5F2EA] text-[#1E2B22] antialiased selection:bg-[#E6EFE8] selection:text-[#1E2B22]">
+    <div id="root">
+      <div id="boot-shell">
+        <span class="boot-label">Rietweg 3 · Dronten</span>
+        <p class="boot-title" id="boot-status">Pagina wordt geladen...</p>
+        <button type="button" class="boot-btn" id="boot-retry" onclick="window.location.reload()">Pagina opnieuw laden</button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var timer = setTimeout(function () {
+          if (window.__APP_MOUNTED__) return;
+          try {
+            var key = 'drn_boot_retry';
+            if (!sessionStorage.getItem(key)) {
+              sessionStorage.setItem(key, '1');
+              window.location.reload();
+              return;
+            }
+          } catch (e) {}
+          var status = document.getElementById('boot-status');
+          var btn = document.getElementById('boot-retry');
+          if (status) status.textContent = 'De pagina kon even niet volledig laden.';
+          if (btn) btn.style.display = 'inline-block';
+        }, 6000);
+        window.__CLEAR_BOOT_TIMER__ = function () {
+          clearTimeout(timer);
+          try { sessionStorage.removeItem('drn_boot_retry'); } catch (e) {}
+        };
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

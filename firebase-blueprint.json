@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "Participant": {
+      "title": "Participant",
+      "description": "Anonymous or identified community member participating in the Rietweg 3 Dronten Buurthub exploration",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "sessionToken": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 256 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "votedIdeaIds": { "type": "array" }
+      },
+      "required": ["id", "createdAt"]
+    },
+    "Plangebied": {
+      "title": "Plangebied",
+      "description": "Saved polygon boundary coordinates for the Rietweg 3 Dronten project area",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "points": { "type": "array" },
+        "areaHa": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "points", "areaHa", "updatedAt"]
+    },
+    "MapConfig": {
+      "title": "MapConfig",
+      "description": "Saved default map center and zoom level configured by the administrator",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "zoom": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "lat", "lng", "zoom", "updatedAt"]
+    },
+    "MapIdea": {
+      "title": "MapIdea",
+      "description": "Spatial idea or preservation point placed on the map of Rietweg 3 Dronten",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["idee", "groen", "wonen", "verkeer", "water", "natuur", "energie", "behouden", "aandachtspunt"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "votesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "title", "description", "lat", "lng", "status", "votesCount", "createdAt"]
+    },
+    "Response": {
+      "title": "Response",
+      "description": "Anonymous public survey response for priorities, target groups, option preferences, or what must remain",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "participantId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["priorities", "target_groups", "wat_moet_blijven", "variant_preference", "woonwens"] },
+        "selectedKeys": { "type": "array" },
+        "customText": { "type": "string", "maxLength": 3000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "participantId", "type", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Private direct question submitted through the contact form (admin-only read for PII isolation)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "participantId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 256 },
+        "message": { "type": "string", "maxLength": 3000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "participantId", "message", "createdAt"]
+    },
+    "NewsletterSubscription": {
+      "title": "NewsletterSubscription",
+      "description": "Newsletter subscription with email address (admin-only read for PII isolation)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 256 },
+        "isResident": { "type": "boolean" },
+        "keepUpdatedOnEvents": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "isResident", "keepUpdatedOnEvents", "createdAt"]
+    },
+    "ProjectSettings": {
+      "title": "ProjectSettings",
+      "description": "Global project status, phase and announcements",
+      "type": "object",
+      "properties": {
+        "currentPhase": { "type": "number" },
+        "phaseName": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "maxLength": 200 },
+        "participationOpen": { "type": "boolean" },
+        "activeAnnouncement": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["currentPhase", "phaseName", "title", "participationOpen"]
+    },
+    "AgendaEvent": {
+      "title": "AgendaEvent",
+      "description": "Community sessions and presentations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "type": { "type": "string", "maxLength": 50 },
+        "date": { "type": "string", "maxLength": 50 },
+        "time": { "type": "string", "maxLength": 50 },
+        "location": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "spotsTotal": { "type": "number" },
+        "spotsBooked": { "type": "number" }
+      },
+      "required": ["id", "title", "date", "time", "location"]
+    },
+    "LogbookEntry": {
+      "title": "LogbookEntry",
+      "description": "Project logbook and news updates published by the administrator",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 200 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "content": { "type": "string", "maxLength": 3000 },
+        "tag": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "date", "title", "summary", "content", "tag"]
+    }
+  },
+  "firestore": {
+    "/participants/{participantId}": {
+      "schema": "Participant",
+      "description": "Participant profiles (PII isolated, admin-only read)"
+    },
+    "/plangebied/{configId}": {
+      "schema": "Plangebied",
+      "description": "Saved plangebied polygon coordinates (public read, admin write)"
+    },
+    "/mapConfig/{configId}": {
+      "schema": "MapConfig",
+      "description": "Saved map center and zoom configuration (public read, admin write)"
+    },
+    "/mapIdeas/{ideaId}": {
+      "schema": "MapIdea",
+      "description": "Geographical participation ideas and markers"
+    },
+    "/responses/{responseId}": {
+      "schema": "Response",
+      "description": "Anonymous public participation opinions and votes"
+    },
+    "/contactMessages/{messageId}": {
+      "schema": "ContactMessage",
+      "description": "Private direct contact questions (PII isolated, admin-only read)"
+    },
+    "/newsletters/{subId}": {
+      "schema": "NewsletterSubscription",
+      "description": "Newsletter email subscriptions (PII isolated, admin-only read)"
+    },
+    "/projectSettings/{settingId}": {
+      "schema": "ProjectSettings",
+      "description": "System-wide settings and current exploration phase"
+    },
+    "/events/{eventId}": {
+      "schema": "AgendaEvent",
+      "description": "Community timeline events and registration"
+    },
+    "/news/{newsId}": {
+      "schema": "LogbookEntry",
+      "description": "Project logbook and news updates"
+    }
+  }
+}

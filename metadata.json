@@ -1,0 +1,8 @@
+{
+  "name": "Rietweg 3 Dronten (denk mee)",
+  "description": "Digitaal participatieplatform voor een open gebiedsverkenning van de rietweg 3 ten zuiden van Dronten",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

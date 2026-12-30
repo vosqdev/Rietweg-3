@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-ivory: #F5F2EA;
+    --bg-white: #FFFFFF;
+    --card-sand: #EFECE3;
+    --primary-amber: #B86B14;
+    --primary-amber-hover: #9D580E;
+    --accent-bronze: #7A5328;
+    --primary-forest: #1E2B22;
+    --primary-forest-soft: #2D4A37;
+    --text-charcoal: #1E2B22;
+    --text-muted: #4A524C;
+    --selection-sage: #E6EFE8;
+    --border-sand: #DDD7C8;
+  }
+
+  html {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    color: #1E2B22;
+    background-color: #F5F2EA;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Montserrat', 'Inter', system-ui, sans-serif;
+    color: #1E2B22;
+    letter-spacing: -0.025em;
+  }
+}
+
+.font-heading {
+  font-family: 'Montserrat', 'Inter', system-ui, sans-serif;
+}
+
+.font-body {
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.font-editorial {
+  font-family: 'Montserrat', 'Inter', system-ui, sans-serif;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.font-mono-subtle {
+  font-family: 'Montserrat', 'Inter', system-ui, sans-serif;
+}
+
+/* Custom Leaflet Map styling to match warm editorial aesthetic */
+.leaflet-container {
+  font-family: 'Inter', sans-serif !important;
+  background-color: #EFECE3 !important;
+  outline: none;
+}
+
+.leaflet-popup-content-wrapper {
+  background: #1E2B22 !important;
+  color: #F5F2EA !important;
+  border-radius: 6px !important;
+  padding: 8px 12px !important;
+  box-shadow: 0 20px 30px -10px rgba(0,0,0,0.3) !important;
+}
+
+.leaflet-popup-tip {
+  background: #1E2B22 !important;
+}
+
+.leaflet-div-icon {
+  background: transparent !important;
+  border: none !important;
+}
+
+.custom-map-marker {
+  cursor: pointer;
+  background: transparent !important;
+  border: none !important;
+}
+
+.custom-map-marker > div {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.custom-map-marker:hover > div {
+  transform: scale(1.18);
+}
+
+.custom-map-marker:hover {
+  z-index: 1000 !important;
+}
+
+.custom-project-marker {
+  cursor: pointer;
+  background: transparent !important;
+  border: none !important;
+}
+
+.custom-project-marker .project-marker-inner,
+.custom-project-marker > div {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.custom-project-marker:hover .project-marker-inner,
+.custom-project-marker:hover > div {
+  transform: scale(1.22);
+}
+
+.custom-project-marker:hover {
+  z-index: 1000 !important;
+}
+
+.custom-cluster-marker {
+  cursor: pointer;
+}
+
+.custom-cluster-marker > div {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.custom-cluster-marker:hover > div {
+  transform: scale(1.15);
+}
+
+.custom-cluster-marker:hover {
+  z-index: 1000 !important;
+}
+
+/* Smooth horizontal scrollbar hiding */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
