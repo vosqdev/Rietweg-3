@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, HelpCircle, Mail } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 
 interface FAQItem {
   q: string;
@@ -91,24 +91,6 @@ export const SectionFAQ: React.FC = () => {
               </div>
             );
           })}
-        </div>
-
-        <div className="mt-10 p-6 rounded-[6px] bg-[#FFFFFF] border border-[#DDD7C8] max-w-4xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-[4px] bg-[#1E2B22] text-[#D8A866] flex items-center justify-center shrink-0">
-              <HelpCircle className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="text-sm font-heading font-extrabold text-[#1E2B22]">Staat je vraag er niet tussen?</h4>
-              <p className="text-xs text-[#4E5A51] font-body">Stel je vraag direct via het contactformulier onderaan of stuur een e-mail.</p>
-            </div>
-          </div>
-          <a
-            href="#contact"
-            className="px-5 py-3 rounded-[3px] bg-[#B86B14] hover:bg-[#9D580E] text-white text-xs font-heading font-bold transition-colors shrink-0 shadow-xs cursor-pointer"
-          >
-            Stel een vraag
-          </a>
         </div>
       </div>
     </section>

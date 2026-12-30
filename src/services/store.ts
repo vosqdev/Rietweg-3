@@ -159,6 +159,12 @@ function clampString(value: string, maxLen: number): string {
   return trimmed.length > maxLen ? trimmed.slice(0, maxLen) : trimmed;
 }
 
+function safeCsvCell(value: unknown): string {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
+
 function normalizePolygonCoords(coords: [number, number][]): [number, number][] {
   if (!Array.isArray(coords)) return [];
   const valid: [number, number][] = [];
@@ -1648,15 +1654,15 @@ class ParticipationStore {
       const ideas = this.getMapIdeas();
       const headers = ['ID', 'Categorie', 'Titel', 'Beschrijving', 'Breedtegraad', 'Lengtegraad', 'Status', 'Stemmen', 'Datum'];
       const rows = ideas.map((i) => [
-        i.id,
-        i.category,
-        `"${i.title.replace(/"/g, '""')}"`,
-        `"${i.description.replace(/"/g, '""')}"`,
+        safeCsvCell(i.id),
+        safeCsvCell(i.category),
+        safeCsvCell(i.title),
+        safeCsvCell(i.description),
         i.lat,
         i.lng,
-        i.status,
+        safeCsvCell(i.status),
         i.votesCount,
-        i.createdAt,
+        safeCsvCell(i.createdAt),
       ]);
       return [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     }
@@ -1665,19 +1671,23 @@ class ParticipationStore {
       const responses = this.getResponses();
       const headers = ['ID', 'DeelnemerID', 'Type', 'Geselecteerd', 'VrijeTekst', 'Datum'];
       const rows = responses.map((r) => [
-        r.id,
-        r.participantId,
-        r.type,
-        `"${(r.selectedKeys || []).join('; ')}"`,
-        `"${(r.customText || '').replace(/"/g, '""')}"`,
-        r.createdAt,
+        safeCsvCell(r.id),
+        safeCsvCell(r.participantId),
+        safeCsvCell(r.type),
+        safeCsvCell((r.selectedKeys || []).join('; ')),
+        safeCsvCell(r.customText || ''),
+        safeCsvCell(r.createdAt),
       ]);
       return [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     }
 
     const headers = ['DeelnemerID', 'Aangemaakt', 'GestemdOpIdeeen'];
     const rows = [
-      [this.participant.id, this.participant.createdAt, `"${this.participant.votedIdeaIds.join('; ')}"`],
+      [
+        safeCsvCell(this.participant.id),
+        safeCsvCell(this.participant.createdAt),
+        safeCsvCell(this.participant.votedIdeaIds.join('; ')),
+      ],
     ];
     return [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
   }
@@ -1989,12 +1999,12 @@ class ParticipationStore {
     const responses = this.getResponses();
     const headers = ['ID', 'Deelnemer_ID', 'Type_Enquete', 'Geselecteerde_Opties', 'Vrije_Toelichting', 'Datum_Tijd'];
     const rows = responses.map((r) => [
-      r.id,
-      r.participantId,
-      r.type,
-      `"${(r.selectedKeys || []).join('; ')}"`,
-      `"${(r.customText || '').replace(/"/g, '""')}"`,
-      r.createdAt,
+      safeCsvCell(r.id),
+      safeCsvCell(r.participantId),
+      safeCsvCell(r.type),
+      safeCsvCell((r.selectedKeys || []).join('; ')),
+      safeCsvCell(r.customText || ''),
+      safeCsvCell(r.createdAt),
     ]);
     return [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\n');
   }

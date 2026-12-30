@@ -85,6 +85,19 @@ export const PROJECT_STATUS_BADGES: Record<
   },
 };
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeDomId(id: string): string {
+  return id.replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
 const CATEGORIES: { id: CategoryType; label: string; icon: string; color: string; bg: string }[] = [
   { id: 'idee', label: 'Idee', icon: '💡', color: '#D97706', bg: '#FEF3C7' },
   { id: 'groen', label: 'Groen', icon: '🌳', color: '#16A34A', bg: '#DCFCE7' },
@@ -356,13 +369,19 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
 
         const marker = L.marker([idea.lat, idea.lng], { icon: customIcon });
 
+        const safeTitle = escapeHtml(idea.title || '');
+        const safeDescription = escapeHtml(idea.description || '');
+        const safeAuthor = escapeHtml(idea.authorName || 'Inwoner');
+        const safeIdeaId = sanitizeDomId(idea.id || '');
+        const safeVotesCount = Number.isFinite(Number(idea.votesCount)) ? Number(idea.votesCount) : 0;
+
         marker.bindPopup(`
           <div style="font-family: 'Plus Jakarta Sans', sans-serif; max-width: 270px; padding: 4px;">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px;">
               <div style="display: flex; align-items: center; gap: 6px;">
                 <span style="font-size: 15px;">${catConfig.icon}</span>
                 <span style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: #85A38C; letter-spacing: 0.05em;">
-                  ${catConfig.label}
+                  ${escapeHtml(catConfig.label)}
                 </span>
               </div>
               ${
@@ -380,24 +399,24 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
               }
             </div>
             <h4 style="font-weight: 700; font-size: 14px; color: #FBF9F5; line-height: 1.3; margin-bottom: 6px;">
-              ${idea.title}
+              ${safeTitle}
             </h4>
             <p style="font-size: 12px; color: #D5CDC0; line-height: 1.4; margin-bottom: 8px;">
-              ${idea.description}
+              ${safeDescription}
             </p>
             <div style="font-size: 10px; color: #8C7B6B; border-top: 1px solid #333; padding-top: 6px; display: flex; justify-content: space-between; align-items: center;">
-              <span>Door: ${idea.authorName || 'Inwoner'}</span>
-              <span>❤️ ${idea.votesCount} steunbetuigingen</span>
+              <span>Door: ${safeAuthor}</span>
+              <span>❤️ ${safeVotesCount} steunbetuigingen</span>
             </div>
             ${
-              isSystemAdminRef.current
+              isSystemAdminRef.current && safeIdeaId
                 ? `
               <div style="margin-top: 10px; border-top: 1px dashed #444; padding-top: 8px; display: flex; flex-direction: column; gap: 6px;">
                 ${
                   isPending
                     ? `
                   <button
-                    onclick="window.__approveMapIdea('${idea.id}')"
+                    onclick="window.__approveMapIdea('${safeIdeaId}')"
                     style="width: 100%; background: #16A34A; color: #ffffff; border: none; border-radius: 8px; padding: 7px 12px; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;"
                   >
                     ✓ Direct zichtbaar maken
@@ -406,7 +425,7 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
                     : ''
                 }
                 <button
-                  onclick="window.__deleteMapIdea('${idea.id}')"
+                  onclick="window.__deleteMapIdea('${safeIdeaId}')"
                   style="width: 100%; background: #991B1B; color: #ffffff; border: none; border-radius: 8px; padding: 7px 12px; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;"
                 >
                   🗑️ Verwijder dit idee
@@ -480,10 +499,10 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
                     <div style="background: #242824; border: 1px solid #3A403A; border-radius: 6px; padding: 6px 8px;">
                       <div style="font-size: 10px; color: #85A38C; font-weight: 700; text-transform: uppercase; display: flex; align-items: center; gap: 4px;">
                         <span>${c.icon}</span>
-                        <span>${c.label}</span>
+                        <span>${escapeHtml(c.label)}</span>
                         ${m.status === 'pending' ? '<span style="color: #F59E0B; margin-left: auto;">(⏳ ter keuring)</span>' : ''}
                       </div>
-                      <div style="font-size: 12px; font-weight: 600; color: #FBF9F5; margin-top: 2px;">${m.title}</div>
+                      <div style="font-size: 12px; font-weight: 600; color: #FBF9F5; margin-top: 2px;">${escapeHtml(m.title || '')}</div>
                     </div>
                   `;
                 })
@@ -570,8 +589,8 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
 
       marker.bindTooltip(
         `<div style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 11px; padding: 2px 4px; color: #1A1D1A;">
-          <strong>🏠 ${prj.naam}</strong><br/>
-          <span style="color: #2D5A3D; font-weight: 600;">${prj.aantalWoningen} woningen</span> · ${prj.status}
+          <strong>🏠 ${escapeHtml(prj.naam)}</strong><br/>
+          <span style="color: #2D5A3D; font-weight: 600;">${Number(prj.aantalWoningen) || 0} woningen</span> · ${escapeHtml(prj.status)}
         </div>`,
         { direction: 'top', offset: [0, -22] }
       );
@@ -582,46 +601,46 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
             <div style="display: flex; align-items: center; gap: 6px;">
               <span style="font-size: 14px;">🏠</span>
               <span style="font-size: 10px; text-transform: uppercase; font-weight: 800; color: #85A38C; letter-spacing: 0.05em;">
-                ${prj.kern}
+                ${escapeHtml(prj.kern)}
               </span>
             </div>
             <span style="font-size: 10px; font-weight: 700; background: ${statusInfo.border}; color: #ffffff; padding: 2px 7px; border-radius: 9999px;">
-              ${prj.status}
+              ${escapeHtml(prj.status)}
             </span>
           </div>
           <h4 style="font-weight: 700; font-size: 14px; color: #FBF9F5; line-height: 1.3; margin: 0 0 4px 0;">
-            ${prj.naam}
+            ${escapeHtml(prj.naam)}
           </h4>
           <div style="font-size: 11px; color: #A8A29E; margin-bottom: 6px; display: flex; align-items: center; gap: 4px;">
             <span>📍</span>
-            <span>${prj.locatie}</span>
+            <span>${escapeHtml(prj.locatie)}</span>
           </div>
           <p style="font-size: 12px; color: #D5CDC0; line-height: 1.4; margin-bottom: 8px;">
-            ${prj.omschrijving}
+            ${escapeHtml(prj.omschrijving)}
           </p>
           <div style="background: #202420; border: 1px solid #333; border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 11px;">
             <div>
               <span style="color: #8C7B6B; display: block; font-size: 10px;">Capaciteit:</span>
-              <strong style="color: #4ADE80;">${prj.aantalWoningen} woningen</strong>
+              <strong style="color: #4ADE80;">${Number(prj.aantalWoningen) || 0} woningen</strong>
             </div>
             <div>
               <span style="color: #8C7B6B; display: block; font-size: 10px;">Type:</span>
-              <span style="color: #E2DDD5; font-size: 11px;">${prj.capaciteitType}</span>
+              <span style="color: #E2DDD5; font-size: 11px;">${escapeHtml(prj.capaciteitType)}</span>
             </div>
           </div>
           <div style="font-size: 10px; color: #8C7B6B; margin-bottom: 6px;">
-            Ontwikkelaar: <span style="color: #D5CDC0;">${prj.ontwikkelaar}</span>
+            Ontwikkelaar: <span style="color: #D5CDC0;">${escapeHtml(prj.ontwikkelaar)}</span>
           </div>
           <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px;">
             ${prj.doelgroepen
               .map(
                 (d) =>
-                  `<span style="font-size: 9px; background: #1A1D1A; border: 1px solid #3A403A; color: #85A38C; padding: 2px 6px; border-radius: 4px;">${d}</span>`
+                  `<span style="font-size: 9px; background: #1A1D1A; border: 1px solid #3A403A; color: #85A38C; padding: 2px 6px; border-radius: 4px;">${escapeHtml(d)}</span>`
               )
               .join('')}
           </div>
           <button 
-            onclick="window.__zoomToProject('${prj.id}')"
+            onclick="window.__zoomToProject('${sanitizeDomId(prj.id)}')"
             style="width: 100%; background: #3D5A45; color: #ffffff; border: none; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;"
           >
             🔍 Zoom in op dit project

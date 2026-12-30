@@ -82,7 +82,7 @@ export const SectionAgendaDocumenten: React.FC = () => {
                       {doc.sourceLabel}
                     </span>
                   )}
-                  {doc.externalUrl && (
+                  {doc.externalUrl && /^https?:\/\//i.test(doc.externalUrl) && (
                     <a
                       href={doc.externalUrl}
                       target="_blank"
