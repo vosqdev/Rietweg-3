@@ -3,8 +3,6 @@ import {
   Shield,
   X,
   Download,
-  Lock,
-  Unlock,
   CheckCircle2,
   FileSpreadsheet,
   FileCode,
@@ -195,21 +193,7 @@ export const SysteembeheerModal: React.FC<SysteembeheerModalProps> = ({
           
           {/* CASE 1: NIET INGELOGD (GOOGLE-ACCOUNT VEREIST) */}
           {!isSystemAdmin ? (
-            <div className="space-y-5">
-              <div className="p-4 rounded-xl bg-[#242824] border border-[#3A403A] text-xs text-[#D5CDC0] leading-relaxed space-y-2">
-                <div className="flex items-center gap-2 text-[#85A38C] font-semibold text-sm">
-                  <Lock className="w-4 h-4" />
-                  <span>Beveiligde Beheertoegang via Google</span>
-                </div>
-                <p>
-                  U bevindt zich momenteel in de <strong>openbare bezoekersmodus</strong>. Downloadknoppen voor het GIS-plangebied, de ingevulde enquêtes, kaartmoderatie en de dashboardstatistieken zijn uitsluitend toegankelijk voor geautoriseerde beheerders.
-                </p>
-                <p className="text-[#8C7B6B]">
-                  Inloggen als beheerder is alleen mogelijk met een geautoriseerd Google-account.
-                </p>
-              </div>
-
-              <div className="space-y-3">
+            <div className="space-y-3">
                 {errorMessage && (
                   <div className="flex items-start gap-2 p-3 rounded-xl bg-[#3A1E1E] border border-[#7F1D1D] text-xs text-[#FCA5A5] leading-relaxed break-words">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -231,7 +215,6 @@ export const SysteembeheerModal: React.FC<SysteembeheerModalProps> = ({
                   </svg>
                   <span>{isLoggingIn ? 'Bezig met inloggen via Google...' : 'Inloggen met Google-account'}</span>
                 </button>
-              </div>
             </div>
           ) : (
             

@@ -184,7 +184,7 @@ service cloud.firestore {
         && isValidMapIdea(incoming())
         && incoming().id == ideaId
         && (
-          (incoming().status == 'pending' && incoming().votesCount >= 0 && incoming().votesCount <= 1) ||
+          (incoming().status in ['approved', 'pending'] && incoming().votesCount >= 0 && incoming().votesCount <= 1) ||
           isAdmin()
         );
       allow update: if isValidId(ideaId)

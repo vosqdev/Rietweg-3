@@ -48,6 +48,7 @@ const STORAGE_KEYS = {
   PROJECTS_MODULE_ENABLED: 'drn_projects_module_enabled_v3',
   NEWSLETTER: 'drn_newsletter_v3',
   MAP_CLEANUP_VERSION: 'drn_map_clean_20261230_v1',
+  OWN_IDEA_IDS: 'drn_own_idea_ids_v3',
 };
 
 const VALID_IDEA_CATEGORIES: ReadonlySet<CategoryType> = new Set([
@@ -578,12 +579,17 @@ class ParticipationStore {
             return { ...raw, id: raw.id || d.id };
           });
 
-          // Preserve local pending/unapproved ideas submitted in this browser session
+          // Preserve local pending ideas submitted by this browser session
           const existingLocal = this.getMapIdeas();
+          const ownIds = new Set(this.getOwnSubmittedIdeaIds());
           const byId = new Map<string, MapIdea>();
-          remoteIdeas.forEach((idea) => byId.set(idea.id, idea));
+          remoteIdeas.forEach((idea) => {
+            byId.set(idea.id, idea);
+            ownIds.delete(idea.id);
+          });
+          this.safeSetItem(STORAGE_KEYS.OWN_IDEA_IDS, JSON.stringify(Array.from(ownIds)));
           existingLocal.forEach((localIdea) => {
-            if (!byId.has(localIdea.id) && localIdea.status === 'pending') {
+            if (!byId.has(localIdea.id) && localIdea.status === 'pending' && ownIds.has(localIdea.id)) {
               byId.set(localIdea.id, localIdea);
             }
           });
@@ -837,7 +843,10 @@ class ParticipationStore {
       return { ok: true };
     } catch (error) {
       logFirestoreError(error, OperationType.CREATE, `mapIdeas/${idea.id}`);
-      return { ok: false, error: 'Kaartidee kon niet worden opgeslagen in Firebase.' };
+      return {
+        ok: false,
+        error: formatFirestoreSaveError(error, 'Kaartidee kon niet worden opgeslagen in Firebase.'),
+      };
     }
   }
 
@@ -1011,9 +1020,14 @@ class ParticipationStore {
     return this.getMapIdeas().filter((i) => i.status === 'pending');
   }
 
-  public addMapIdea(idea: Omit<MapIdea, 'id' | 'createdAt' | 'status' | 'votesCount'>): MapIdea {
+  public getOwnSubmittedIdeaIds(): string[] {
+    return this.safeReadArray<string>(STORAGE_KEYS.OWN_IDEA_IDS, []);
+  }
+
+  private buildAndStoreLocalMapIdea(
+    idea: Omit<MapIdea, 'id' | 'createdAt' | 'status' | 'votesCount'>
+  ): MapIdea {
     const ideas = this.getMapIdeas();
-    const isAdmin = this.isSystemAdmin();
     const newIdea: MapIdea = {
       category: VALID_IDEA_CATEGORIES.has(idea.category) ? idea.category : 'idee',
       title: clampString(idea.title || 'Idee voor Rietweg 3', 200),
@@ -1022,13 +1036,18 @@ class ParticipationStore {
       lng: Number(Number(idea.lng).toFixed(6)),
       authorName: idea.authorName ? clampString(idea.authorName, 120) : undefined,
       id: sanitizeId('idea-' + Date.now() + '-' + Math.random().toString(36).substring(2, 5), 'idea'),
-      status: isAdmin ? 'approved' : 'pending', // Auto-approved if submitted by administrator
+      status: 'approved', // Direct zichtbaar op de kaart; beheerder kan ideeën altijd verwijderen
       votesCount: 1,
       createdAt: new Date().toISOString(),
     };
     ideas.unshift(newIdea);
     this.safeSetItem(STORAGE_KEYS.MAP_IDEAS, JSON.stringify(ideas));
 
+    return newIdea;
+  }
+
+  public addMapIdea(idea: Omit<MapIdea, 'id' | 'createdAt' | 'status' | 'votesCount'>): MapIdea {
+    const newIdea = this.buildAndStoreLocalMapIdea(idea);
     void this.persistMapIdea(newIdea);
 
     // Also auto-record a response
@@ -1041,6 +1060,38 @@ class ParticipationStore {
 
     this.notify();
     return newIdea;
+  }
+
+  public async submitMapIdea(
+    idea: Omit<MapIdea, 'id' | 'createdAt' | 'status' | 'votesCount'>
+  ): Promise<{ idea: MapIdea; saved: boolean; error?: string }> {
+    const newIdea = this.buildAndStoreLocalMapIdea(idea);
+    const persistResult = await this.persistMapIdea(newIdea);
+
+    if (!persistResult.ok) {
+      // Roll back local optimistic entry when Firestore write fails so UI stays truthful
+      const remaining = this.getMapIdeas().filter((i) => i.id !== newIdea.id);
+      this.safeSetItem(STORAGE_KEYS.MAP_IDEAS, JSON.stringify(remaining));
+      const remainingOwn = this.getOwnSubmittedIdeaIds().filter((id) => id !== newIdea.id);
+      this.safeSetItem(STORAGE_KEYS.OWN_IDEA_IDS, JSON.stringify(remainingOwn));
+      this.notify();
+      return {
+        idea: newIdea,
+        saved: false,
+        error: persistResult.error || 'Kaartidee kon niet worden opgeslagen in Firebase.',
+      };
+    }
+
+    // Also auto-record a response once map idea is persisted
+    this.addResponse({
+      participantId: this.participant.id,
+      type: 'wat_moet_blijven',
+      customText: `[Kaart ${newIdea.category.toUpperCase()}] ${newIdea.title}: ${newIdea.description}`,
+      location: { lat: newIdea.lat, lng: newIdea.lng },
+    });
+
+    this.notify();
+    return { idea: newIdea, saved: true };
   }
 
   public async moderateIdea(id: string, newStatus: 'approved' | 'rejected'): Promise<PersistResult> {

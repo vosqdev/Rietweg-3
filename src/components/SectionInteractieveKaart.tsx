@@ -176,6 +176,7 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
   const [baseMap, setBaseMap] = useState<BaseMapType>('osm');
   const [ideas, setIdeas] = useState<MapIdea[]>(store.getApprovedIdeas());
   const [allIdeas, setAllIdeas] = useState<MapIdea[]>(store.getMapIdeas());
+  const [ownIdeaIds, setOwnIdeaIds] = useState<string[]>(store.getOwnSubmittedIdeaIds());
   const [isSystemAdmin, setIsSystemAdmin] = useState<boolean>(store.isSystemAdmin());
   const [showPendingIdeas, setShowPendingIdeas] = useState<boolean>(true);
   const [notificationMsg, setNotificationMsg] = useState<string | null>(null);
@@ -254,9 +255,12 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
     });
   };
 
-  // Helper to get currently visible ideas based on filter & admin moderation state
+  // Helper to get currently visible ideas based on filter, admin moderation state & visitor's own pending ideas
   const getVisibleIdeas = () => {
-    const source = isSystemAdmin && showPendingIdeas ? allIdeas : ideas;
+    const source =
+      isSystemAdmin && showPendingIdeas
+        ? allIdeas
+        : allIdeas.filter((i) => i.status === 'approved' || (i.status === 'pending' && ownIdeaIds.includes(i.id)));
     if (selectedCategoryFilter === 'all') return source;
     return source.filter((i) => i.category === selectedCategoryFilter);
   };
@@ -267,6 +271,9 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
 
   const showProjectsLayerRef = useRef(showProjectsLayer);
   showProjectsLayerRef.current = showProjectsLayer;
+
+  const isSystemAdminRef = useRef(isSystemAdmin);
+  isSystemAdminRef.current = isSystemAdmin;
 
   const showIdeasLayerRef = useRef(showIdeasLayer);
   showIdeasLayerRef.current = showIdeasLayer;
@@ -362,12 +369,12 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
                 isPending
                   ? `
                 <span style="font-size: 9px; font-weight: 700; background: #854D0E; color: #FEF3C7; padding: 2px 6px; border-radius: 4px;">
-                  Wacht op goedkeuring
+                  In afwachting
                 </span>
               `
                   : `
                 <span style="font-size: 9px; font-weight: 700; background: #14532D; color: #DCFCE7; padding: 2px 6px; border-radius: 4px;">
-                  Goedgekeurd
+                  Zichtbaar op kaart
                 </span>
               `
               }
@@ -383,14 +390,26 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
               <span>❤️ ${idea.votesCount} steunbetuigingen</span>
             </div>
             ${
-              isPending
+              isSystemAdminRef.current
                 ? `
-              <div style="margin-top: 10px; border-top: 1px dashed #444; padding-top: 8px;">
-                <button 
-                  onclick="window.__approveMapIdea('${idea.id}')"
-                  style="width: 100%; background: #16A34A; color: #ffffff; border: none; border-radius: 8px; padding: 7px 12px; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;"
+              <div style="margin-top: 10px; border-top: 1px dashed #444; padding-top: 8px; display: flex; flex-direction: column; gap: 6px;">
+                ${
+                  isPending
+                    ? `
+                  <button
+                    onclick="window.__approveMapIdea('${idea.id}')"
+                    style="width: 100%; background: #16A34A; color: #ffffff; border: none; border-radius: 8px; padding: 7px 12px; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;"
+                  >
+                    ✓ Direct zichtbaar maken
+                  </button>
+                `
+                    : ''
+                }
+                <button
+                  onclick="window.__deleteMapIdea('${idea.id}')"
+                  style="width: 100%; background: #991B1B; color: #ffffff; border: none; border-radius: 8px; padding: 7px 12px; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;"
                 >
-                  ✓ Nu goedkeuren en publiceren
+                  🗑️ Verwijder dit idee
                 </button>
               </div>
             `
@@ -655,10 +674,23 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
 
   // Attach global window handlers for popup interactive buttons
   useEffect(() => {
-    (window as any).__approveMapIdea = (ideaId: string) => {
-      store.moderateIdea(ideaId, 'approved');
-      setNotificationMsg('Het idee is goedgekeurd en direct zichtbaar op de kaart!');
-      setTimeout(() => setNotificationMsg(null), 4500);
+    (window as any).__approveMapIdea = async (ideaId: string) => {
+      const result = await store.moderateIdea(ideaId, 'approved');
+      if (result.ok) {
+        showMapNotice('Het idee is nu zichtbaar op de kaart!', 'success', 4500);
+      } else {
+        showMapNotice(result.error || 'Kon het idee niet bijwerken in Firebase.', 'error', 6000);
+      }
+    };
+
+    (window as any).__deleteMapIdea = async (ideaId: string) => {
+      const result = await store.deleteIdea(ideaId);
+      if (result.ok) {
+        mapInstanceRef.current?.closePopup();
+        showMapNotice('✓ Kaartidee definitief verwijderd uit Firebase.', 'success', 4500);
+      } else {
+        showMapNotice(result.error || 'Verwijderen van het kaartidee in Firebase is mislukt.', 'error', 6500);
+      }
     };
 
     (window as any).__zoomIntoCluster = (lat: number, lng: number) => {
@@ -677,6 +709,7 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
 
     return () => {
       delete (window as any).__approveMapIdea;
+      delete (window as any).__deleteMapIdea;
       delete (window as any).__zoomIntoCluster;
       delete (window as any).__zoomToProject;
     };
@@ -816,10 +849,12 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
     const unsub = store.subscribe(() => {
       const approved = store.getApprovedIdeas();
       const all = store.getMapIdeas();
+      const ownIds = store.getOwnSubmittedIdeaIds();
       const adminActive = store.isSystemAdmin();
       const projEnabled = store.isProjectsModuleEnabled();
       setIdeas(approved);
       setAllIdeas(all);
+      setOwnIdeaIds(ownIds);
       setIsSystemAdmin(adminActive);
       setProjectsModuleEnabled(projEnabled);
       projectsModuleEnabledRef.current = projEnabled;
@@ -857,7 +892,7 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
     if (mapInstanceRef.current) {
       renderMarkers(mapInstanceRef.current);
     }
-  }, [selectedCategoryFilter, ideas, allIdeas, showPendingIdeas, isSystemAdmin, showIdeasLayer]);
+  }, [selectedCategoryFilter, ideas, allIdeas, ownIdeaIds, showPendingIdeas, isSystemAdmin, showIdeasLayer]);
 
   // Update project markers when project filters or module visibility change
   useEffect(() => {
@@ -1216,12 +1251,12 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
     }
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!placedCoord || !formTitle || !formDescription) return;
+    if (!placedCoord || !formTitle || !formDescription || isSubmitting) return;
 
     setIsSubmitting(true);
-    const newIdea = store.addMapIdea({
+    const result = await store.submitMapIdea({
       category: formCategory,
       title: formTitle,
       description: formDescription,
@@ -1230,6 +1265,16 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
       authorName: formName || 'Inwoner Dronten',
       authorEmail: formEmail || undefined,
     });
+
+    if (!result.saved) {
+      setIsSubmitting(false);
+      showMapNotice(
+        result.error || 'Je idee kon niet worden opgeslagen in Firebase. Probeer het opnieuw.',
+        'error',
+        7000
+      );
+      return;
+    }
 
     void submitNetlifyForm('kaart-idee', {
       categorie: formCategory,
@@ -1244,10 +1289,11 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
     setIsSubmitting(false);
     setSubmitSuccess(true);
 
-    if (newIdea.status === 'approved') {
-      setNotificationMsg('Jouw idee is als beheerder direct goedgekeurd en zichtbaar op de kaart!');
-      setTimeout(() => setNotificationMsg(null), 4500);
-    }
+    showMapNotice(
+      '✓ Opgeslagen in Firebase! Jouw idee staat nu direct voor iedereen zichtbaar op de kaart.',
+      'success',
+      5000
+    );
 
     // Reset after 3.5s
     setTimeout(() => {
@@ -1744,7 +1790,12 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
             Alle ({displayIdeasCount})
           </button>
           {CATEGORIES.map((cat) => {
-            const activePool = isSystemAdmin && showPendingIdeas ? allIdeas : ideas;
+            const activePool =
+              isSystemAdmin && showPendingIdeas
+                ? allIdeas
+                : allIdeas.filter(
+                    (i) => i.status === 'approved' || (i.status === 'pending' && ownIdeaIds.includes(i.id))
+                  );
             const count = activePool.filter((i) => i.category === cat.id).length;
             const active = selectedCategoryFilter === cat.id;
             return (
@@ -2057,7 +2108,7 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
                   <div className="flex items-start gap-2 p-2.5 rounded-lg bg-[#1A1D1A] text-[11px] text-[#8C7B6B] border border-[#333]">
                     <Lock className="w-3.5 h-3.5 text-[#85A38C] shrink-0 mt-0.5" />
                     <span>
-                      <strong>Anoniem &amp; veilig:</strong> Je e-mailadres blijft altijd geheim. We kijken kort of er geen gekke teksten in staan en zetten jouw idee daarna op de kaart.
+                      <strong>Anoniem &amp; direct op de kaart:</strong> Je e-mailadres blijft altijd geheim. Jouw idee wordt direct opgeslagen en staat meteen zichtbaar op de kaart.
                     </span>
                   </div>
 
@@ -2067,7 +2118,7 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
                     className="w-full py-3 rounded-xl bg-[#3D5A45] hover:bg-[#2F4535] text-white text-sm font-semibold transition-all flex items-center justify-center gap-2 shadow-md disabled:opacity-50"
                   >
                     <Send className="w-4 h-4" />
-                    <span>Zet mijn idee op de kaart</span>
+                    <span>{isSubmitting ? 'Opslaan...' : 'Zet mijn idee op de kaart'}</span>
                   </button>
                 </form>
               ) : (
@@ -2077,7 +2128,7 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
                     Bedankt voor je idee!
                   </h4>
                   <p className="text-xs text-[#D5CDC0] leading-relaxed max-w-sm mx-auto">
-                    We hebben jouw idee goed ontvangen. Na een korte check komt hij voor iedereen zichtbaar op de kaart te staan.
+                    Jouw idee is direct opgeslagen en staat nu voor iedereen zichtbaar op de kaart.
                   </p>
                 </div>
               )}
