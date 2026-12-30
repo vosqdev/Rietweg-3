@@ -20,7 +20,7 @@ const firebaseConfig = {
   projectId: 'gen-lang-client-0453551289',
   storageBucket: 'gen-lang-client-0453551289.firebasestorage.app',
   messagingSenderId: '87418842984',
-  appId: '1:87418842984:web:59d473f1da33cc404db0dd',
+  appId: '1:87418842984:web:637608ec6ff950c34db0dd',
   firestoreDatabaseId: 'rietweg',
 };
 
