@@ -250,10 +250,11 @@ export default function App() {
       {/* Floating Systeembeheerder Quick Action Bar (Visible only when system admin mode is active) */}
       <SysteembeheerBar onOpenSysteembeheer={() => setIsSysteembeheerOpen(true)} />
 
-      {/* Quick Newsletter Modal */}
+      {/* Quick Newsletter Modal (gekoppeld aan initiatiefnemer Circul8 Development) */}
       <NewsletterModal
         isOpen={isNewsletterOpen}
         onClose={() => setIsNewsletterOpen(false)}
+        onOpenInitiatiefnemer={() => setIsInitiatiefnemerOpen(true)}
       />
 
       {/* Legal & AVG Gegevensbescherming Modal (Privacy, Cookies & Disclaimer) */}

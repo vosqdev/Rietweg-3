@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Users, Home, Check, CheckCircle2, Send, ShieldCheck, ArrowRight } from 'lucide-react';
 import { store } from '../services/store';
+import { submitNetlifyForm } from '../services/netlifyForms';
 
 // A. Gebruikersgroepen voor de Buurthub aan Rietweg 3
 const DOELGROEPEN_A = [
@@ -117,6 +118,10 @@ export const SectionDoelgroepen: React.FC = () => {
       selectedKeys: combinedKeys,
       customText: `Gebruikers: ${selectedDoelgroepen.join(', ')} | Functies: ${selectedWoonvormen.join(', ')}`,
     });
+    void submitNetlifyForm('doelgroepen-functies', {
+      doelgroepen: selectedDoelgroepen.join(', '),
+      functies: selectedWoonvormen.join(', '),
+    });
 
     setShowConfirmation(false);
     setSubmitted(true);
@@ -174,7 +179,17 @@ export const SectionDoelgroepen: React.FC = () => {
         </div>
 
         {!submitted ? (
-          <form onSubmit={handleInitialSubmit} className="space-y-10">
+          <form
+            name="doelgroepen-functies"
+            method="POST"
+            data-netlify="true"
+            data-netlify-honeypot="bot-field"
+            onSubmit={handleInitialSubmit}
+            className="space-y-10"
+          >
+            <input type="hidden" name="form-name" value="doelgroepen-functies" />
+            <input type="hidden" name="doelgroepen" value={selectedDoelgroepen.join(', ')} />
+            <input type="hidden" name="functies" value={selectedWoonvormen.join(', ')} />
             {/* VRAAG A: Doelgroepen */}
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DDD7C8] pb-3">

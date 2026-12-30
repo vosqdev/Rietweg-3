@@ -18,6 +18,7 @@ import {
   Send,
   X,
 } from 'lucide-react';
+import { submitNetlifyForm } from '../../services/netlifyForms';
 import {
   WOONDATA_KPI,
   BOUWPRODUCTIE_DATA,
@@ -97,6 +98,15 @@ export const WoningmarktDashboard: React.FC<WoningmarktDashboardProps> = ({
       lat: 52.5068 + (Math.random() - 0.5) * 0.003,
       lng: 5.6925 + (Math.random() - 0.5) * 0.003,
       description: `Woonwens ingediend via Woondata. Doelgroep: ${woonwensForm.doelgroep}. Prijsklasse: ${woonwensForm.prijsklasse}. ${woonwensForm.toelichting || ''}`,
+    });
+
+    void submitNetlifyForm('woonwens', {
+      doelgroep: woonwensForm.doelgroep,
+      woningtype: woonwensForm.woningtype,
+      prijsklasse: woonwensForm.prijsklasse,
+      toelichting: woonwensForm.toelichting || '',
+      naam: woonwensForm.naam || '',
+      email: woonwensForm.email || '',
     });
 
     setWoonwensSuccess(true);
@@ -1400,12 +1410,21 @@ export const WoningmarktDashboard: React.FC<WoningmarktDashboardProps> = ({
                 </p>
               </div>
             ) : (
-              <form onSubmit={handleWoonwensSubmit} className="space-y-4 text-xs">
+              <form
+                name="woonwens"
+                method="POST"
+                data-netlify="true"
+                data-netlify-honeypot="bot-field"
+                onSubmit={handleWoonwensSubmit}
+                className="space-y-4 text-xs"
+              >
+                <input type="hidden" name="form-name" value="woonwens" />
                 <div>
                   <label className="block font-semibold text-[#161916] mb-1">
                     Uw Doelgroep
                   </label>
                   <select
+                    name="doelgroep"
                     value={woonwensForm.doelgroep}
                     onChange={(e) => setWoonwensForm({ ...woonwensForm, doelgroep: e.target.value })}
                     className="w-full p-2.5 rounded-lg border border-[#D5CDC0] bg-[#FAF8F3] text-[#161916]"
@@ -1423,6 +1442,7 @@ export const WoningmarktDashboard: React.FC<WoningmarktDashboardProps> = ({
                     Gewenst Type Woning
                   </label>
                   <select
+                    name="woningtype"
                     value={woonwensForm.woningtype}
                     onChange={(e) => setWoonwensForm({ ...woonwensForm, woningtype: e.target.value })}
                     className="w-full p-2.5 rounded-lg border border-[#D5CDC0] bg-[#FAF8F3] text-[#161916]"
@@ -1440,6 +1460,7 @@ export const WoningmarktDashboard: React.FC<WoningmarktDashboardProps> = ({
                     Financiële Prijsklasse
                   </label>
                   <select
+                    name="prijsklasse"
                     value={woonwensForm.prijsklasse}
                     onChange={(e) => setWoonwensForm({ ...woonwensForm, prijsklasse: e.target.value })}
                     className="w-full p-2.5 rounded-lg border border-[#D5CDC0] bg-[#FAF8F3] text-[#161916]"
@@ -1457,6 +1478,7 @@ export const WoningmarktDashboard: React.FC<WoningmarktDashboardProps> = ({
                     Toelichting of specifieke wensen (optioneel)
                   </label>
                   <textarea
+                    name="toelichting"
                     rows={3}
                     placeholder="Bijv. tuin, balkon, liftvoorziening, gemeenschappelijke binnentuin..."
                     value={woonwensForm.toelichting}
@@ -1472,6 +1494,7 @@ export const WoningmarktDashboard: React.FC<WoningmarktDashboardProps> = ({
                     </label>
                     <input
                       type="text"
+                      name="naam"
                       placeholder="Bijv. Jan de Vries"
                       value={woonwensForm.naam}
                       onChange={(e) => setWoonwensForm({ ...woonwensForm, naam: e.target.value })}
@@ -1484,6 +1507,7 @@ export const WoningmarktDashboard: React.FC<WoningmarktDashboardProps> = ({
                     </label>
                     <input
                       type="email"
+                      name="email"
                       placeholder="naam@voorbeeld.nl"
                       value={woonwensForm.email}
                       onChange={(e) => setWoonwensForm({ ...woonwensForm, email: e.target.value })}

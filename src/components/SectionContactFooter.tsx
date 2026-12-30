@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Mail, Send, CheckCircle2, Shield, ArrowUp, Compass, Lock, Cookie, Scale, Building2 } from 'lucide-react';
 import { store } from '../services/store';
+import { submitNetlifyForm } from '../services/netlifyForms';
 
 interface FooterProps {
   onOpenAdmin: () => void;
@@ -29,6 +30,12 @@ export const SectionContactFooter: React.FC<FooterProps> = ({
     if (!email) return;
 
     store.subscribeNewsletter(email, isResident, keepUpdated);
+    void submitNetlifyForm('nieuwsbrief', {
+      email,
+      woontOfWerktInRegio: isResident,
+      houdOpDeHoogteVanBijeenkomsten: keepUpdated,
+      bron: 'footer',
+    });
     setSubmitted(true);
   };
 
@@ -40,6 +47,11 @@ export const SectionContactFooter: React.FC<FooterProps> = ({
       participantId: store.getParticipant().id,
       type: 'contact_vraag',
       customText: `[Vraag van ${questionName || 'Inwoner'} (${questionEmail})]: ${questionText}`,
+    });
+    void submitNetlifyForm('contact-vraag', {
+      naam: questionName || 'Inwoner',
+      email: questionEmail,
+      vraag: questionText,
     });
 
     setQuestionSubmitted(true);
@@ -69,10 +81,19 @@ export const SectionContactFooter: React.FC<FooterProps> = ({
             </p>
 
             {!submitted ? (
-              <form onSubmit={handleNewsletterSubmit} className="space-y-4 pt-2">
+              <form
+                name="nieuwsbrief"
+                method="POST"
+                data-netlify="true"
+                data-netlify-honeypot="bot-field"
+                onSubmit={handleNewsletterSubmit}
+                className="space-y-4 pt-2"
+              >
+                <input type="hidden" name="form-name" value="nieuwsbrief" />
                 <div className="flex flex-col sm:flex-row gap-3">
                   <input
                     type="email"
+                    name="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -93,6 +114,7 @@ export const SectionContactFooter: React.FC<FooterProps> = ({
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
+                      name="woontOfWerktInRegio"
                       checked={isResident}
                       onChange={(e) => setIsResident(e.target.checked)}
                       className="rounded-sm accent-[#B86B14]"
@@ -102,6 +124,7 @@ export const SectionContactFooter: React.FC<FooterProps> = ({
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
+                      name="houdOpDeHoogteVanBijeenkomsten"
                       checked={keepUpdated}
                       onChange={(e) => setKeepUpdated(e.target.checked)}
                       className="rounded-sm accent-[#B86B14]"
@@ -131,10 +154,19 @@ export const SectionContactFooter: React.FC<FooterProps> = ({
             </p>
 
             {!questionSubmitted ? (
-              <form onSubmit={handleQuestionSubmit} className="space-y-3 pt-2">
+              <form
+                name="contact-vraag"
+                method="POST"
+                data-netlify="true"
+                data-netlify-honeypot="bot-field"
+                onSubmit={handleQuestionSubmit}
+                className="space-y-3 pt-2"
+              >
+                <input type="hidden" name="form-name" value="contact-vraag" />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
                     type="text"
+                    name="naam"
                     value={questionName}
                     onChange={(e) => setQuestionName(e.target.value)}
                     placeholder="Naam"
@@ -142,6 +174,7 @@ export const SectionContactFooter: React.FC<FooterProps> = ({
                   />
                   <input
                     type="email"
+                    name="email"
                     required
                     value={questionEmail}
                     onChange={(e) => setQuestionEmail(e.target.value)}
@@ -150,6 +183,7 @@ export const SectionContactFooter: React.FC<FooterProps> = ({
                   />
                 </div>
                 <textarea
+                  name="vraag"
                   required
                   rows={3}
                   value={questionText}

@@ -3,6 +3,7 @@ import { Store, Bus, Zap, Maximize2, X, CheckCircle2 } from 'lucide-react';
 import optie1WinkelSportImg from '../assets/images/optie1_winkel_sport_1798623694276.jpg';
 import optie2OvKnooppuntImg from '../assets/images/optie2_ov_knooppunt_1798623692346.jpg';
 import { store } from '../services/store';
+import { submitNetlifyForm } from '../services/netlifyForms';
 
 interface Denkrichting {
   id: string;
@@ -111,6 +112,10 @@ export const SectionDenkrichtingen: React.FC = () => {
       participantId: store.getParticipant().id,
       type: 'variant_preference',
       selectedKeys: [optionId],
+    });
+    const matched = DENKRICHTINGEN.find((d) => d.id === optionId);
+    void submitNetlifyForm('optie-voorkeur', {
+      gekozenOptie: matched ? `Optie ${matched.letter}: ${matched.title}` : optionId,
     });
     setVotedOption(optionId);
   };

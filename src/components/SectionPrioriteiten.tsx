@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Check, CheckCircle2, Send, Scale, ArrowRight, ShieldCheck, HelpCircle, Eye, FileText, ChevronRight } from 'lucide-react';
 import { store } from '../services/store';
+import { submitNetlifyForm } from '../services/netlifyForms';
 
 const PRIORITY_OPTIONS = [
   'Supermarkt & dagelijkse voorzieningen',
@@ -62,11 +63,16 @@ export const SectionPrioriteiten: React.FC<SectionPrioriteitenProps> = ({ onOpen
   };
 
   const handleFinalConfirm = () => {
+    const customAnswer = selected.includes('Anders, namelijk...') ? customText : undefined;
     store.addResponse({
       participantId: store.getParticipant().id,
       type: 'priorities',
       selectedKeys: selected,
-      customText: selected.includes('Anders, namelijk...') ? customText : undefined,
+      customText: customAnswer,
+    });
+    void submitNetlifyForm('prioriteiten', {
+      gekozenPrioriteiten: selected.join(', '),
+      andersToelichting: customAnswer || '',
     });
 
     setShowConfirmation(false);
@@ -125,7 +131,16 @@ export const SectionPrioriteiten: React.FC<SectionPrioriteitenProps> = ({ onOpen
         </div>
 
         {!submitted ? (
-          <form onSubmit={handleInitialSubmit} className="space-y-8">
+          <form
+            name="prioriteiten"
+            method="POST"
+            data-netlify="true"
+            data-netlify-honeypot="bot-field"
+            onSubmit={handleInitialSubmit}
+            className="space-y-8"
+          >
+            <input type="hidden" name="form-name" value="prioriteiten" />
+            <input type="hidden" name="gekozenPrioriteiten" value={selected.join(', ')} />
             {/* Options Grid (WCAG 2.2 AA compliant, keyboard accessible) */}
             <div
               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"
@@ -187,6 +202,7 @@ export const SectionPrioriteiten: React.FC<SectionPrioriteitenProps> = ({ onOpen
                   </label>
                   <input
                     id="custom-priority-input"
+                    name="andersToelichting"
                     type="text"
                     value={customText}
                     onChange={(e) => setCustomText(e.target.value)}

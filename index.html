@@ -98,6 +98,83 @@
         <button type="button" class="boot-btn" id="boot-retry" onclick="window.location.reload()">Pagina opnieuw laden</button>
       </div>
     </div>
+
+    <!-- Statische verborgen formulieren zodat Netlify Forms alle SPA-formulieren herkent tijdens build -->
+    <div hidden aria-hidden="true" style="display: none;">
+      <form name="nieuwsbrief" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+        <input type="hidden" name="form-name" value="nieuwsbrief" />
+        <input name="bot-field" />
+        <input type="email" name="email" />
+        <input type="text" name="woontOfWerktInRegio" />
+        <input type="text" name="houdOpDeHoogteVanBijeenkomsten" />
+        <input type="text" name="bron" />
+      </form>
+
+      <form name="contact-vraag" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+        <input type="hidden" name="form-name" value="contact-vraag" />
+        <input name="bot-field" />
+        <input type="text" name="naam" />
+        <input type="email" name="email" />
+        <textarea name="vraag"></textarea>
+      </form>
+
+      <form name="kaart-idee" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+        <input type="hidden" name="form-name" value="kaart-idee" />
+        <input name="bot-field" />
+        <input type="text" name="categorie" />
+        <input type="text" name="titel" />
+        <textarea name="beschrijving"></textarea>
+        <input type="text" name="naam" />
+        <input type="email" name="email" />
+        <input type="text" name="lat" />
+        <input type="text" name="lng" />
+      </form>
+
+      <form name="prioriteiten" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+        <input type="hidden" name="form-name" value="prioriteiten" />
+        <input name="bot-field" />
+        <input type="text" name="gekozenPrioriteiten" />
+        <textarea name="andersToelichting"></textarea>
+      </form>
+
+      <form name="doelgroepen-functies" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+        <input type="hidden" name="form-name" value="doelgroepen-functies" />
+        <input name="bot-field" />
+        <input type="text" name="doelgroepen" />
+        <input type="text" name="functies" />
+      </form>
+
+      <form name="wat-moet-blijven" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+        <input type="hidden" name="form-name" value="wat-moet-blijven" />
+        <input name="bot-field" />
+        <input type="text" name="locatie" />
+        <textarea name="toelichting"></textarea>
+      </form>
+
+      <form name="thema-reactie" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+        <input type="hidden" name="form-name" value="thema-reactie" />
+        <input name="bot-field" />
+        <input type="text" name="thema" />
+        <textarea name="reactie"></textarea>
+      </form>
+
+      <form name="optie-voorkeur" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+        <input type="hidden" name="form-name" value="optie-voorkeur" />
+        <input name="bot-field" />
+        <input type="text" name="gekozenOptie" />
+      </form>
+
+      <form name="woonwens" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+        <input type="hidden" name="form-name" value="woonwens" />
+        <input name="bot-field" />
+        <input type="text" name="doelgroep" />
+        <input type="text" name="woningtype" />
+        <input type="text" name="prijsklasse" />
+        <textarea name="toelichting"></textarea>
+        <input type="text" name="naam" />
+        <input type="email" name="email" />
+      </form>
+    </div>
     <script>
       (function () {
         var timer = setTimeout(function () {

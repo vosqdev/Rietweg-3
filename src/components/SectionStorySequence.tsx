@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Store, Bus, Zap, Leaf, Trees, Users, ArrowRight, CheckCircle2, MessageSquare, Send } from 'lucide-react';
 import { store } from '../services/store';
+import { submitNetlifyForm } from '../services/netlifyForms';
 
 interface OpgaveItem {
   id: string;
@@ -86,6 +87,10 @@ export const SectionStorySequence: React.FC = () => {
       participantId: store.getParticipant().id,
       type: 'wat_moet_blijven',
       customText: `[Thema: ${activeOpgave.word} / ${activeOpgave.title}] ${opinionText.trim()}`,
+    });
+    void submitNetlifyForm('thema-reactie', {
+      thema: `${activeOpgave.word} — ${activeOpgave.title}`,
+      reactie: opinionText.trim(),
     });
 
     setOpinionSuccess(true);
@@ -249,16 +254,23 @@ export const SectionStorySequence: React.FC = () => {
               <AnimatePresence>
                 {opinionOpen && (
                   <motion.form
+                    name="thema-reactie"
+                    method="POST"
+                    data-netlify="true"
+                    data-netlify-honeypot="bot-field"
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
                     exit={{ opacity: 0, height: 0 }}
                     onSubmit={handleOpinionSubmit}
                     className="mb-6 p-4 rounded-[6px] bg-[#18231B] border border-[#D8A866]/50 space-y-3"
                   >
+                    <input type="hidden" name="form-name" value="thema-reactie" />
+                    <input type="hidden" name="thema" value={`${activeOpgave.word} — ${activeOpgave.title}`} />
                     <label className="block text-xs font-heading font-bold text-[#D8A866]">
                       {activeOpgave.themePrompt}
                     </label>
                     <textarea
+                      name="reactie"
                       required
                       rows={3}
                       value={opinionText}

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Heart, Send, CheckCircle2, MapPin, Trees } from 'lucide-react';
 import { store } from '../services/store';
+import { submitNetlifyForm } from '../services/netlifyForms';
 
 export const SectionWatMoetBlijven: React.FC = () => {
   const [text, setText] = useState('');
@@ -16,6 +17,10 @@ export const SectionWatMoetBlijven: React.FC = () => {
       participantId: store.getParticipant().id,
       type: 'wat_moet_blijven',
       customText: locationName ? `[Locatie: ${locationName}] ${text}` : text,
+    });
+    void submitNetlifyForm('wat-moet-blijven', {
+      locatie: locationName || '',
+      toelichting: text.trim(),
     });
 
     setSubmitted(true);
@@ -55,9 +60,14 @@ export const SectionWatMoetBlijven: React.FC = () => {
 
         {!submitted ? (
           <form
+            name="wat-moet-blijven"
+            method="POST"
+            data-netlify="true"
+            data-netlify-honeypot="bot-field"
             onSubmit={handleSubmit}
             className="max-w-2xl mx-auto bg-[#233228]/95 border border-white/12 rounded-[6px] p-6 sm:p-10 shadow-2xl space-y-6"
           >
+            <input type="hidden" name="form-name" value="wat-moet-blijven" />
             <div>
               <label htmlFor="plek-input" className="block text-[11px] font-heading font-extrabold text-[#D8A866] uppercase tracking-[0.14em] mb-2">
                 Welke plek bedoel je? (hoeft niet)
@@ -66,6 +76,7 @@ export const SectionWatMoetBlijven: React.FC = () => {
                 <MapPin className="w-4 h-4 text-[#C2BDB2] absolute left-3.5 top-3.5" />
                 <input
                   id="plek-input"
+                  name="locatie"
                   type="text"
                   value={locationName}
                   onChange={(e) => setLocationName(e.target.value)}
@@ -81,6 +92,7 @@ export const SectionWatMoetBlijven: React.FC = () => {
               </label>
               <textarea
                 id="moet-blijven-textarea"
+                name="toelichting"
                 required
                 rows={4}
                 value={text}

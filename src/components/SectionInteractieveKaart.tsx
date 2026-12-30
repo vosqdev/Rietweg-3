@@ -37,6 +37,7 @@ import {
   Download,
   Undo2,
 } from 'lucide-react';
+import { submitNetlifyForm } from '../services/netlifyForms';
 import {
   store,
   calculatePolygonAreaHa,
@@ -1185,6 +1186,16 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
       authorEmail: formEmail || undefined,
     });
 
+    void submitNetlifyForm('kaart-idee', {
+      categorie: formCategory,
+      titel: formTitle,
+      beschrijving: formDescription,
+      naam: formName || 'Inwoner Dronten',
+      email: formEmail || '',
+      lat: placedCoord.lat.toFixed(5),
+      lng: placedCoord.lng.toFixed(5),
+    });
+
     setIsSubmitting(false);
     setSubmitSuccess(true);
 
@@ -1833,7 +1844,18 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
               </button>
 
               {!submitSuccess ? (
-                <form onSubmit={handleFormSubmit} className="space-y-4">
+                <form
+                  name="kaart-idee"
+                  method="POST"
+                  data-netlify="true"
+                  data-netlify-honeypot="bot-field"
+                  onSubmit={handleFormSubmit}
+                  className="space-y-4"
+                >
+                  <input type="hidden" name="form-name" value="kaart-idee" />
+                  <input type="hidden" name="categorie" value={formCategory} />
+                  <input type="hidden" name="lat" value={placedCoord ? placedCoord.lat.toFixed(5) : ''} />
+                  <input type="hidden" name="lng" value={placedCoord ? placedCoord.lng.toFixed(5) : ''} />
                   <div className="flex items-center gap-2 text-xs uppercase tracking-wider font-mono-subtle text-[#85A38C]">
                     <MapPin className="w-3.5 h-3.5" />
                     <span>Plek op de kaart gekozen</span>
@@ -1874,6 +1896,7 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
                     </label>
                     <input
                       type="text"
+                      name="titel"
                       required
                       value={formTitle}
                       onChange={(e) => setFormTitle(e.target.value)}
@@ -1889,6 +1912,7 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
                       Leg kort uit *
                     </label>
                     <textarea
+                      name="beschrijving"
                       required
                       rows={3}
                       value={formDescription}
@@ -1907,6 +1931,7 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
                       </label>
                       <input
                         type="text"
+                        name="naam"
                         value={formName}
                         onChange={(e) => setFormName(e.target.value)}
                         placeholder="Bijv. Buurtbewoner"
@@ -1919,6 +1944,7 @@ export const SectionInteractieveKaart: React.FC<SectionInteractieveKaartProps> =
                       </label>
                       <input
                         type="email"
+                        name="email"
                         value={formEmail}
                         onChange={(e) => setFormEmail(e.target.value)}
                         placeholder="Alleen als je bericht wilt"
